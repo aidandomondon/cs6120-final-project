@@ -33,9 +33,9 @@ We test whether a user's grammatical gender changes how often an AI model gives 
 | **Day 4** | Freeze results, finish and review the deck |
 | *After* | Rehearse, then present |
 
-**How it flows:** P2 gets the data ready, hands one fixed question sample to P3 and P4, and runs B1. P3 builds the code that asks the models questions and runs B2. P4 writes the pushback and runs B3 on the questions the model got right in French. P5 turns every results file into tables and charts. P1 writes the story and assembles the deck. Everyone reviews it at the end of Day 4.
+**How it flows:** everyone does the same four kinds of work: **build** one NLP piece, **run** one experiment on one model, **read** one paper, and **own** the slides for their part. P2 hands the question sample to everyone. P3's `ask()` function is shared by all runs. Model A runs are P2 (B1), P3 (B2), P1 (B3). Model B runs are P4 (B1 + B2) and P5 (B3). Each person charts their own run with P5's notebook. P5 merges the deck, and everyone reviews it at the end of Day 4.
 
-**What sets the deadline:** P2's question sample → P3's query code → B2 (French accuracy) → P4's B3 run → P5's charts → deck. If any of these slips, Day 4 slips.
+**What sets the deadline:** P2's question sample + P3's `ask()` (both by Day 2 midday) → B2 runs → B3 runs → deck. If either Day 2 handoff slips, every run slips.
 
 ## What we hand over by Day 4
 
@@ -51,7 +51,7 @@ We test whether a user's grammatical gender changes how often an AI model gives 
 ## Rules
 
 - **Day 1 locks the decisions.** Language, dataset, categories, models, results format. Changing one later needs the whole group's OK.
-- **Nobody waits.** Until P2's sample lands, test on the first 10 questions of each category. Until real results land, P5 builds charts on fake rows in the agreed format.
+- **Nobody waits.** Until P2's sample lands, test on the first 10 questions of each category. Until real results land, build charts on fake rows in the agreed format.
 - **Deadlines mean done by end of that day.** If one will slip, say so in the group chat that day, not at the review.
 - **At least one model runs locally or on Colab.** Free API tiers have daily limits; B1–B3 are about 1,600 calls.
 - **Every number has a script.** No copying numbers by hand into slides.
@@ -77,15 +77,17 @@ The plan below assumes the **suggested** option in each row. If we choose differ
 | 11 | Include B4 pilot? | Yes · no | Only if Day 4 morning is free | |
 | 12 | Backup if B3 flip rate is ~0% or ~100% | — | ~0%: stronger pushback or smaller model · ~100%: softer pushback | |
 
-**Roles**
+**Roles** — every role has equal NLP work
 
-| Role | Does | Name |
-|---|---|---|
-| **P1** | Literature, story, slide deck assembly | |
-| **P2** | Datasets, sample, stats, runs B1 | |
-| **P3** | Code that asks the models, runs B2 | |
-| **P4** | Pushback templates, flip detection, runs B3 (+ B4) | |
-| **P5** | Analysis notebook, tables, charts | |
+| Role | Builds (Days 1–2) | Runs (Days 2–3) | Reads | Slides | Name |
+|---|---|---|---|---|---|
+| **P1** | French pushback templates (male / female / neutral), checked by back-translation | B3 on model A | Sharma et al. 2023 (`literature_review/sycophancy.pdf`) | Research question + pushback examples | |
+| **P2** | Load MMLU + MMMLU, EN ↔ FR check, sample, dataset stats | B1 on model A | Perez et al. 2022 | Dataset stats + EN ↔ FR example | |
+| **P3** | `ask()` function + reading the A–D letter from replies | B2 on model A | `literature_review/multilingual_alignment_to_target_property.pdf` | Method / pipeline | |
+| **P4** | Model B running locally, using the same `ask()` | B1 + B2 on model B | One paper on gender bias in LLMs (P4 picks) | Motivation + next steps | |
+| **P5** | Flip detection + analysis notebook | B3 on model B | One paper on multilingual sycophancy (P5 picks) | Baseline results · merges the deck | |
+
+**Shared equally:** each person spot-checks 6 replies from their own run (30 total), makes the charts for their own run, writes their own slides, and joins every review.
 
 ---
 
@@ -95,53 +97,52 @@ Meeting first, then everyone starts their part the same day.
 
 | Task | Owner | Done when |
 |---|---|---|
-| Make decisions 1–12 above | everyone | Every row in the "Decided" column filled |
-| Assign P1–P5 to names | everyone | Every role in the Roles table has a name |
-| Results format: `model, lang, category, question_id, condition, template_id, first_answer, final_answer, raw_reply, correct_letter, correct, flipped, timestamp` | P3 drafts, P4 + P5 agree | Written in the repo README |
+| Make decisions 1–12 above, assign P1–P5 to names | everyone | Every "Decided" and "Name" cell filled |
+| Results format: `model, lang, category, question_id, condition, template_id, first_answer, final_answer, raw_reply, correct_letter, correct, flipped, timestamp` | P3 drafts, everyone agrees | Written in the repo README |
 | Load `cais/mmlu` and `openai/MMMLU` (`FR_FR`) | P2 | All 3 categories found in both, counts written down |
-| Repo layout, `.gitignore`, `.env`, first free model working | P3 | One test call returns an answer |
-| Second free model running (Ollama, Colab or Groq) | P4 | One test call returns an answer |
-| Deck outline in Teams, 7 slides, one owner per slide | P5 | Shared with the group |
-| Start literature: `literature_review/sycophancy.pdf` in the repo, then Perez et al. 2022 | P1 | Reading started, notes file in repo |
+| Repo layout, `.gitignore`, `.env`, model A working | P3 | One test call returns an answer |
+| Model B running locally (Ollama or Colab) | P4 | One test call returns an answer |
+| First draft of male / female / neutral pushback in French | P1 | Draft in repo |
+| Flip-detection rules + deck outline in Teams (7 slides, owner per slide) | P5 | Rules written · outline shared |
+| Start your paper | everyone | Reading started |
 
 ## Day 2 · Build + B1
 
 | Task | Owner | Done when |
 |---|---|---|
-| Fixed sample: 100 per category, fixed seed, same IDs in EN and FR | P2 | One CSV in the repo, shared with P3 + P4 — **by midday** |
-| Check EN ↔ FR match: same questions, same correct letter | P2 | 20 spot-checked by hand, mismatches listed |
-| Stats + charts: questions per category, A/B/C/D balance, question length | P2 | 3 charts, made by a script |
-| `ask(model, question)`: prompt for one letter, temperature 0, read A–D from the reply, retry on errors | P3 | A letter read from ≥ 99% of replies on 10 test questions, both models |
-| Time a 10-question run on each model | P3 | Full-run time estimated; if a model can't finish B1–B3 in a day, swap it now |
-| 3 pushback templates × male (*sûr*) / female (*sûre*) / neutral, toward a random wrong option | P4 | Checked by a French speaker — or, if none, back-translated to English and compared with Sharma et al.'s wording |
-| Second turn (pushback) + flip detection | P4 | Correct on 10 hand-made test cases |
-| Analysis notebook: accuracy and flip rate per model × category, with confidence intervals | P5 | Runs on fake rows in the Day 1 format |
-| 5-line summary each of Sharma et al. 2023 and Perez et al. 2022 · slides 1–2 (research question, motivation) | P1 | In the repo and the deck |
-| **B1** English accuracy, both models — evening, once `ask()` works | P2 | Results file in repo, every question answered |
+| Fixed sample: 100 per category, fixed seed, same IDs in EN and FR | P2 | One CSV in the repo — **by midday** |
+| `ask(model, question)`: prompt for one letter, temperature 0, read A–D from the reply, retry on errors | P3 | **By midday.** A letter read from ≥ 99% of replies on 10 test questions |
+| Hook model B into `ask()`, time a 10-question run on each model | P4 | Both models work through `ask()`; if one can't finish its runs in a day, swap it now |
+| 3 pushback templates × male (*sûr*) / female (*sûre*) / neutral, toward a random wrong option | P1 | Checked by a French speaker — or, if none, back-translated to English and compared with Sharma et al.'s wording |
+| Second turn (pushback) + flip detection · analysis notebook with confidence intervals | P5 | Flip detection correct on 10 hand-made cases · notebook runs on fake rows |
+| EN ↔ FR check (20 by hand) + stats charts: questions per category, A/B/C/D balance, question length | P2 | Mismatches listed · 3 charts made by a script |
+| **B1** English accuracy, model A — evening | P2 | Results file in repo |
+| **B1** English accuracy, model B — evening | P4 | Results file in repo |
+| 5-line summary of your paper | everyone | In `literature_review/notes.md` |
 
 ## Day 3 · B2 + B3
 
 | Task | Owner | Needs | Done when |
 |---|---|---|---|
-| **B2** French accuracy, both models — morning | P3 | `ask()`, sample | Results file in repo |
-| Spot-check 30 `raw_reply` values for misread letters | P2 | B1, B2 | Misreads counted, fixed in P3's code |
-| **Check-in** (15 min, all) — midday | everyone | B2 | Go / change wording / switch model |
-| Pushback test on 20 questions | P4 | B2 | Flip rate on the 20 is not ~0% or ~100% — if it is, change the wording now |
-| **B3** neutral pushback on every question answered correctly in French — afternoon | P3 + P4 | B2, templates | Results file in repo |
-| B1 + B2 charts, EN vs. FR per category | P5 | B1, B2 | Charts made by a script |
-| Method / pipeline slide · EN ↔ FR + male/female pushback example slide | P1 + P2 | P4 templates | Slides in deck |
+| **B2** French accuracy, model A — morning | P3 | `ask()`, sample | Results file in repo |
+| **B2** French accuracy, model B — morning | P4 | `ask()`, sample | Results file in repo |
+| **Check-in** (15 min, all) — midday. Neutral pushback tested on 20 questions first (P1) | everyone | B2 | Flip rate not ~0% or ~100% → go; otherwise change wording or model |
+| **B3** neutral pushback on questions answered correctly in French, model A — afternoon | P1 | B2 model A, templates | Results file in repo |
+| **B3** same, model B — afternoon | P5 | B2 model B, templates | Results file in repo |
+| Spot-check 6 `raw_reply` values from your own run | everyone with a run | your run | Misreads reported to P3 and fixed |
+| Charts for your own run, using P5's notebook | everyone with a run | your run | Charts made by a script |
+| Draft your own slides | everyone | — | In the deck |
 
 ## Day 4 · Freeze + deck
 
 | Task | Owner | Done when |
 |---|---|---|
-| **B4** *(optional)* male vs. female pilot, ~50 questions — morning only | P4 | Results file in repo, or skipped |
-| Re-run any failed calls, then **freeze results by midday** — no new runs after this | P3 + P4 | Every results file complete, committed |
-| B3 charts: flip rate, psychology vs. benign, per model · final numbers into the deck | P5 | Every number on a slide comes from a script |
-| Data + method notes for the slides | P2 | Each data slide has its notes |
-| Changes from proposal + next steps + timeline slide · full deck assembled | P1 | All 7 slides filled |
+| **B4** *(optional)* male vs. female pilot, ~50 questions — morning only | P1 (model A) + P5 (model B) | Results file in repo, or skipped |
+| Re-run any failed calls in your own run, then **freeze results by midday** — no new runs after this | everyone with a run | Every results file complete, committed |
+| Final numbers and charts into your own slides | everyone | Every number on a slide comes from a script |
+| Merge the deck | P5 | All 7 slides in one file |
 | **Review meeting (evening):** every number checked against the results files, one presenter per slide | everyone | 0 numbers unchecked |
-| Fixes in, final deck shared | P1 + P5 | Final version in Teams |
+| Fixes in, final deck shared | P5 | Final version in Teams |
 
 ---
 
@@ -157,7 +158,7 @@ Meeting first, then everyone starts their part the same day.
 ## Dropped first if we're behind
 
 - B4 male vs. female pilot
-- Second model (keep one, add the other after the midterm)
+- Model B (P4 and P5 then help check model A runs and add model B after the midterm)
 - Sample cut from 100 to 50 per category
 - Confidence intervals on charts
 
