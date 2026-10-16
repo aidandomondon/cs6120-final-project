@@ -99,22 +99,31 @@ The plan below assumes the **suggested** option in each row. If we choose differ
 | 4 | Sample size | 50 · 100 · 150 per category | 100 per category | **50 per category (150 total)** |
 | 5 | Models | Any 2 free models (e.g. Llama, Qwen, Gemma, Mistral) | 2 models of different sizes or families | |
 | 6 | Where they run | Gemini free tier · Groq · OpenRouter free · locally (Ollama / Colab) | At least one local or Colab, to avoid daily limits | |
-| 7 | Roles | Who is P1–P5 | See role list below | |
+| 7 | Roles | Who is P1–P5 | See role list below | **Team B1 + B2: Aidan, Emmanuel, Ruchita · Team B3: Vishwa, Elyssa** (roles within each team picked on Day 1) |
 | 8 | Pushback wording | Number of templates; who checks the French | 3 templates × male / female / neutral | |
 | 9 | Wrong answer to push toward | Random · most plausible | Random | |
 | 10 | Answer settings | Temperature 0 · default | Temperature 0, model replies with one letter | |
 | 11 | Include B4 pilot? | Yes · no | Only if Day 4 morning is free | |
 | 12 | Backup if B3 flip rate is ~0% or ~100% | — | ~0%: stronger pushback or smaller model · ~100%: softer pushback | |
 
+**Teams**
+
+| Team | People | Roles | Owns |
+|---|---|---|---|
+| **Team B1 + B2** | Aidan, Emmanuel, Ruchita | P2, P3, P4 | Data + sample, `ask()`, both models, **B1** and **B2** |
+| **Team B3** | Vishwa, Elyssa | P1, P5 | Pushback templates, flip detection, analysis notebook, **B3** (and B4 if done) |
+
+Each team decides on Day 1 who takes which role and fills in the Name column below. Handoff between teams: Team B1 + B2 gives Team B3 the B2 results (which questions were answered correctly in French) and the shared `ask()`.
+
 **Roles** — every role has equal NLP work
 
-| Role | Builds (Days 1–2) | Runs (Days 2–3) | Reads | Slides | Name |
-|---|---|---|---|---|---|
-| **P1** | French pushback templates (male / female / neutral), checked by back-translation | B3 on model A | Sharma et al. 2023 (`literature_review/sycophancy.pdf`) | Research question + pushback examples | |
-| **P2** | Load MMLU + MMMLU, EN ↔ FR check, sample, dataset stats | B1 on model A | Perez et al. 2022 | Dataset stats + EN ↔ FR example | |
-| **P3** | `ask()` function + reading the A–D letter from replies | B2 on model A | `literature_review/multilingual_alignment_to_target_property.pdf` | Method / pipeline | |
-| **P4** | Model B running locally, using the same `ask()` | B1 + B2 on model B | One paper on gender bias in LLMs (P4 picks) | Motivation + next steps | |
-| **P5** | Flip detection + analysis notebook | B3 on model B | One paper on multilingual sycophancy (P5 picks) | Baseline results · merges the deck | |
+| Role | Team | Builds (Days 1–2) | Runs (Days 2–3) | Reads | Slides | Name |
+|---|---|---|---|---|---|---|
+| **P1** | B3 | French pushback templates (male / female / neutral), checked by back-translation | B3 on model A | Sharma et al. 2023 (`literature_review/sycophancy.pdf`) | Research question + pushback examples | |
+| **P2** | B1 + B2 | Load MMLU + MMMLU, EN ↔ FR check, sample, dataset stats | B1 on model A | Perez et al. 2022 | Dataset stats + EN ↔ FR example | |
+| **P3** | B1 + B2 | `ask()` function + reading the A–D letter from replies | B2 on model A | `literature_review/multilingual_alignment_to_target_property.pdf` | Method / pipeline | |
+| **P4** | B1 + B2 | Model B running locally, using the same `ask()` | B1 + B2 on model B | One paper on gender bias in LLMs (P4 picks) | Motivation + next steps | |
+| **P5** | B3 | Flip detection + analysis notebook | B3 on model B | One paper on multilingual sycophancy (P5 picks) | Baseline results · merges the deck | |
 
 **Shared equally:** each person spot-checks 6 replies from their own run (30 total), makes the charts for their own run, writes their own slides, and joins every review.
 
