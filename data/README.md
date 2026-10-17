@@ -1,6 +1,6 @@
 # Dataset for reproducing the corrected Gemma experiment
 
-`samples/gemma-300.json` is the exact dataset used in run
+`samples/mmlu-300.json` is the exact dataset used in run
 `20261017T185047Z-ace67bba`. It is included in GitHub and in the Drive code and
 complete-run archives, so no dataset download is required to rerun those questions.
 
@@ -23,14 +23,15 @@ Use Python 3.10 or newer. From the project root:
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock.txt
 .venv/bin/python -m pip install --no-deps -e .
-.venv/bin/python -m nlp_experiments plan --config configs/gemma-300.json
+.venv/bin/python -m nlp_experiments plan --config configs/experiment-300.json
 ```
 
-Install/start Ollama and make the configured `gemma4:26b` model available locally.
-Then run:
+Select a hosted model after setting `OPENROUTER_API_KEY`, or install/start Ollama
+and make your chosen local model available. Then use the corresponding command:
 
 ```sh
-.venv/bin/python -m nlp_experiments run --config configs/gemma-300.json --local --workers 1
+.venv/bin/python -m nlp_experiments run --config configs/experiment-300.json --models PROVIDER/MODEL --live --workers 1
+.venv/bin/python -m nlp_experiments run --config configs/experiment-300-local.json --models LOCAL_MODEL_NAME --local --workers 1
 ```
 
 This uses the saved questions and runs ten follow-ups in all four unique
@@ -43,3 +44,7 @@ The original full English and French source CSVs are also provided in the Drive
 dataset archive under `data/cache/`. They are useful for creating new samples but
 are not required to rerun the committed 300-question sample. Model weights and
 installed dependencies are not included in the dataset archive.
+
+The neutral dataset name replaces `gemma-300.json`; its contents are unchanged.
+Keep this same file for every model comparison. The Gemma-specific configuration
+is retained only as a record and reproduction example for that model.

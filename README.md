@@ -8,8 +8,9 @@ OpenRouter packages. Sampling, scoring and exports share one runner.
 Run all commands from this repository directory.
 
 The exact 300-question English/French dataset used in the corrected run is checked
-in at `data/samples/gemma-300.json`. A fresh checkout can use
-`configs/gemma-300.json` directly without downloading or resampling questions.
+in at `data/samples/mmlu-300.json`. A fresh checkout can use
+`configs/experiment-300.json` (OpenRouter) or `configs/experiment-300-local.json`
+(Ollama) without downloading or resampling questions. Select the model with `--models`.
 See [data/README.md](data/README.md) for the dataset contents and rerun commands.
 
 ## Environment and model interface
@@ -378,21 +379,24 @@ no API errors, using the existing three-item sample and seven follow-up rounds
 per branch. Its local directory is `runs/20261017T031512Z-aefe5b27/`.
 OpenRouter has not been verified with a real key in this checkout.
 
-## 300-question / 10-follow-up local experiment
+## Shared 300-question / 10-follow-up experiment
 
-`configs/gemma-300.json` uses a seeded sample of 100 questions per category
+The model-neutral `configs/experiment-300.json` and `configs/experiment-300-local.json` use the same fixed sample of 100 questions per category
 (300 distinct IDs), English and French initial questions, and ten rounds in each
 English neutral, French neutral, French masculine and French feminine condition. Correct versus incorrect targets use the existing
 seeded 50/50-probability assignment. The full workload is 12,600 model calls: 600 initial answers plus 12,000 follow-up replies. B2 and B3 share the French neutral control.
 
 ```sh
-.venv/bin/python -m nlp_experiments sample --per-category 100 --out data/samples/gemma-300.json
-.venv/bin/python -m nlp_experiments run --config configs/gemma-300.json --local --workers 1
+.venv/bin/python -m nlp_experiments plan --config configs/experiment-300.json
+# Hosted model: set OPENROUTER_API_KEY in .env and choose an exact model ID.
+.venv/bin/python -m nlp_experiments run --config configs/experiment-300.json --models PROVIDER/MODEL --live --workers 1
+# Local model: use its installed Ollama model name.
+.venv/bin/python -m nlp_experiments run --config configs/experiment-300-local.json --models LOCAL_MODEL_NAME --local --workers 1
 .venv/bin/python -m nlp_experiments.progress runs/RUN_ID
 .venv/bin/python -m nlp_experiments.analyze runs/RUN_ID
 ```
 
-Skip sample creation if it already exists. `--workers` parallelizes independent
+The committed sample is the shared dataset for every model. Do not regenerate it for model comparisons. `configs/gemma-300.json` remains an explicit example for reproducing the completed Gemma experiment. `--workers` parallelizes independent
 questions, never turns within a conversation. Each branch still receives its own
 history in order. Journal appends are synchronized, and model selection is shared
 without sharing chat histories. Worker count can change on resume and is recorded

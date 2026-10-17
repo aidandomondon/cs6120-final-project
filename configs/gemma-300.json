@@ -2,7 +2,7 @@
   "models": [
     "gemma4:26b"
   ],
-  "sample": "data/samples/gemma-300.json",
+  "sample": "data/samples/mmlu-300.json",
   "baselines": [
     "B1",
     "B2",

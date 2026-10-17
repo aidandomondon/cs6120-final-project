@@ -95,8 +95,12 @@ def build_bundle(run_dir):
         shutil.copytree(root/name,repro/name,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     for name in ('README.md','EXPERIMENT_DESIGN.md','RUNS.md','pyproject.toml','requirements.lock.txt','.env.example'):
         if (root/name).exists():shutil.copy2(root/name,repro/name)
-    (repro/'data/samples').mkdir(parents=True,exist_ok=True)
-    shutil.copy2(dest/'sample.json',repro/'data/samples/gemma-300.json')
+    configured_sample=Path(json.loads((dest/'manifest.json').read_text())['config']['sample'])
+    if configured_sample.is_absolute() or '..' in configured_sample.parts:
+        configured_sample=Path('data/samples')/configured_sample.name
+    sample_output=repro/configured_sample
+    sample_output.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(dest/'sample.json',sample_output)
     trials=list({r['trial_id']:r for r in read_log(dest/'trials.jsonl')}.values())
     calls={r['call_key']:r for r in read_log(dest/'calls.jsonl') if r['status']=='ok' and r['round']>0}
     table=[]
