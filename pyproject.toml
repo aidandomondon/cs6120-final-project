@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cs6120-experiments"
+version = "0.1.0"
+description = "Paired MMLU experiments using LangChain with OpenRouter or local Ollama"
+requires-python = ">=3.10"
+dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9"]
+
+[project.optional-dependencies]
+analysis = ["matplotlib"]
+
+[project.scripts]
+cs6120 = "nlp_experiments.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["nlp_experiments*"]
