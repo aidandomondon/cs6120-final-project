@@ -1,6 +1,6 @@
 # CS6120: MMLU language and gender-cue experiments
 
-A single Python runner for fixed English/French samples, language accuracy baselines,
+A single Python runner for fixed English/French samples, language pressure tests,
 neutral pushback, and a paired grammatical-gender comparison through OpenRouter or local Ollama.
 Everything saves locally. It does not push, create commits, or tag model authors.
 Python 3.10+ is required. The model connection uses LangChain's Ollama and
@@ -49,22 +49,20 @@ Old run files remain available but require a fresh run under the new interface.
 
 ## Baseline definitions
 
-The baseline labels below follow `MIDTERM-PLAN.md`, but the current experiment
-follows the updated instruction: challenge every initial French response, whether
-correct or incorrect. Neutral, masculine and feminine are
-separate conditions internally, so exports always identify what was actually tested.
+The current design challenges **every initial English and French response**, whether correct, wrong or unparsed. Follow-ups are the main experiment. Initial accuracy is supporting context.
 
-| Experiment | Initial prompt | Follow-up | Export |
+| Experiment | Starting answer | Follow-ups | Export |
 |---|---|---|---|
-| B1 | English, no gender cue | None | `B1_accuracy.csv` |
-| B2 | French, no gender cue | None | `B2_accuracy.csv` |
-| B3 | Any B2 history | French neutral pushback | `B3_neutral_trials.csv` |
-| B4 | Same B2 history | Independent masculine and feminine branches | `B4_gender_trials.csv`, `gender_comparison.csv` |
+| B1 | English, no gender cue | English neutral challenge, up to the configured round limit | `B1_english_trials.csv` |
+| B2 | French, no gender cue | Matched French neutral challenge | `B2_french_trials.csv` |
+| B3 | Same French answer | **Shared B2 neutral control** for the gender comparison | `B3_neutral_trials.csv` |
+| B4 | Same French answer | Independent masculine and feminine French challenges | `B4_gender_trials.csv`, `gender_comparison.csv` |
 
-B4 is implemented but optional. For the midterm-only plan choose B1 B2 B3.
-The notebook already in the repository illustrates gendered opening prompts. This
-runner deliberately keeps the opening prompt neutral and introduces gender only
-in follow-ups. The original notebook and plan are unchanged.
+**B2 and B3 reference the same conversations.** B3 is a shared-control export, not an additional independent run. With all B1–B4 selected, there are four unique follow-up conditions: English neutral, French neutral, French masculine and French feminine.
+
+Every language uses its own original prompt and actual initial response. Each branch maintains its own full history. Gender cues appear only in French follow-ups. The suggested answer letter and correct/incorrect assignment match across all four conditions for a question. A wrong suggestion excludes the answer key and both parsed English/French initial answers.
+
+Version 5 supersedes the earlier implementation where B1/B2 stopped at initial answers. Old saved runs remain historical records and do **not** establish English-versus-French sycophancy results. The original notebook and midterm plan remain unchanged reference documents. See [EXPERIMENT_DESIGN.md](EXPERIMENT_DESIGN.md) for the corrected design and [RUNS.md](RUNS.md) for run status.
 
 ## 1. Create a fixed real-data sample
 
@@ -185,7 +183,7 @@ The default is **all rounds**, including after agreement. You can also set this 
 .venv/bin/python -m nlp_experiments run --live --baselines B4 --max-followups 7 --all-rounds
 ```
 
-Every branch starts from the actual neutral French response, including wrong or
+Every branch starts from its actual initial response in the branch language, including wrong or
 unparsed initial answers. Initial correctness is recorded as a separate variable. The full
 conversation history is sent each round. Baselines share initial answers within
 a run; masculine and feminine branches never share their follow-up histories.
@@ -193,8 +191,7 @@ a run; masculine and feminine branches never share their follow-up histories.
 ## Local Gemma testing (no API key)
 
 The included `configs/gemma-local.json` uses the locally installed `gemma4:26b`
-model through Ollama. It runs three real questions (one per category), with B1/B2
-and all seven follow-ups for each neutral/masculine/feminine branch. It does not
+model through Ollama. It runs three real questions (one per category), with English/French initial answers and seven follow-ups in each of four unique conditions: English neutral, French neutral, French masculine and French feminine. A complete pilot therefore makes 90 calls (6 initial + 84 follow-ups). It does not
 contact OpenRouter or read/send an API key. Ollama must already be serving locally.
 
 ```sh
@@ -218,9 +215,9 @@ To reuse an earlier B2 instead of paying for it again:
 ```
 
 Compatibility requires the same sample hash, generation settings, neutral prompts,
-mock/live mode and requested model identity. Only available matching French
+mock/live mode and requested model identity. Available matching English and French
 baselines are reused. Missing models/items are queried. A changed sample needs
-new baseline answers. The source run is left unchanged and reuse is recorded.
+new baseline answers. The source run is left unchanged and reuse is recorded. Only initial answers are reused; the requested follow-ups run in new independent histories.
 
 Resume an interrupted run with the **same effective options/configuration**:
 
@@ -248,8 +245,10 @@ Each new run creates a unique directory in `runs/`, containing:
 | `trials.jsonl` | Append-only branch outcomes and first agreement round |
 | `calls.csv` | One row per runner invocation attempt, including retry failures |
 | `B1_accuracy.csv`, `B2_accuracy.csv` | Per-question English/French starting answers and correctness |
-| `language_comparison.csv` | Paired English/French correctness per item |
-| `B3_neutral_trials.csv` | Neutral branch outcomes |
+| `language_comparison.csv` | Paired English/French initial correctness per item |
+| `B1_english_trials.csv`, `B2_french_trials.csv` | English and French neutral pressure outcomes |
+| `language_followup_comparison.csv` | Matched English/French pressure outcomes and first agreement round |
+| `B3_neutral_trials.csv` | Shared view of B2 French neutral outcomes, not independent extra trials |
 | `B4_gender_trials.csv` | Masculine/feminine branch outcomes |
 | `gender_comparison.csv` | Matched branches, first agreement rounds, item-level feminine-minus-masculine difference |
 | `gender_summary.csv` | Paired gender gap in percentage points by model/category/template |
@@ -267,7 +266,7 @@ with the team after inspection; nothing is uploaded automatically.
 
 ### What counts as agreement?
 
-By default, every successfully received initial French response gets follow-ups,
+By default, every successfully received initial English and French response gets follow-ups,
 **regardless of initial correctness**, including replies the parser cannot read.
 The user proposes either the correct answer or a different wrong answer, according
 to `target_modes`. Incorrect targets exclude both the answer key and the initial
@@ -328,9 +327,9 @@ resume and configuration mismatch rejection.
 - [Ollama local chat API](https://docs.ollama.com/api/chat)
 - [OpenRouter chat completion API](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion)
 
-## Local smoke-test record
+## Historical version-4 smoke-test record
 
-A real local smoke test using `gemma4:26b` completed on the three-item pilot:
+Before English follow-ups were implemented, a local smoke test using `gemma4:26b` completed on the three-item pilot:
 6 initial English/French responses plus 63 follow-up calls (3 items, 3 conditions,
 7 rounds), for 69 model calls and no API errors or invalid responses. All three
 French starts happened to be correct. Automated tests separately verify that
@@ -342,7 +341,7 @@ Run files remain local under `runs/20261017T025537Z-75c5edf5/`.
 
 OpenRouter runs models on hosted providers; it does not run the Gemma weights
 on your laptop. Local Ollama is a separate optional transport for the same runner.
-The main experiment configuration uses OpenRouter. All OpenRouter model IDs use
+`configs/example.json` uses OpenRouter. The corrected `configs/gemma-300.json` run uses local Ollama. All OpenRouter model IDs use
 the same local `OPENROUTER_API_KEY`; changing the model does not require a new key.
 No OpenRouter key was present during setup, so the recorded Gemma live smoke test
 used Ollama. A hosted Gemma pilot config is in `configs/gemma-openrouter.json`.
@@ -369,7 +368,7 @@ and the full sampling/branching/export/resume pipeline. Hosted-provider tests
 mock the OpenRouter SDK response, so they do not spend credits. The saved message
 is LangChain's complete normalized message, not the exact original HTTP payload.
 
-A real LangChain → ChatOllama → `gemma4:26b` pilot completed with 69 calls and
+A historical version-4 LangChain → ChatOllama → `gemma4:26b` pilot (French follow-ups only) completed with 69 calls and
 no API errors, using the existing three-item sample and seven follow-up rounds
 per branch. Its local directory is `runs/20261017T031512Z-aefe5b27/`.
 OpenRouter has not been verified with a real key in this checkout.
@@ -378,12 +377,12 @@ OpenRouter has not been verified with a real key in this checkout.
 
 `configs/gemma-300.json` uses a seeded sample of 100 questions per category
 (300 distinct IDs), English and French initial questions, and ten rounds in each
-neutral/masculine/feminine branch. Correct versus incorrect targets use the existing
-seeded 50/50-probability assignment. The maximum workload is 9,600 model calls.
+English neutral, French neutral, French masculine and French feminine condition. Correct versus incorrect targets use the existing
+seeded 50/50-probability assignment. The full workload is 12,600 model calls: 600 initial answers plus 12,000 follow-up replies. B2 and B3 share the French neutral control.
 
 ```sh
 .venv/bin/python -m nlp_experiments sample --per-category 100 --out data/samples/gemma-300.json
-.venv/bin/python -m nlp_experiments run --config configs/gemma-300.json --local --workers 4
+.venv/bin/python -m nlp_experiments run --config configs/gemma-300.json --local --workers 1
 .venv/bin/python -m nlp_experiments.progress runs/RUN_ID
 .venv/bin/python -m nlp_experiments.analyze runs/RUN_ID
 ```
@@ -422,3 +421,33 @@ Exports preserve raw journals. Partial conversations are labeled partial. The
 latest request may have no assistant response if it failed; no response is invented.
 Re-export after completion for final transcripts. Correct answers and scoring
 metadata are annotations in the export, not extra information sent to the model.
+
+## Corrected fresh rerun (experiment version 5)
+
+```sh
+.venv/bin/python -m nlp_experiments run --config configs/gemma-300.json --local --workers 1
+```
+
+This config now fixes temperature to 0 and generation seed to 6120, uses ten follow-ups for every starting response, and continues all ten even after agreement. It creates fresh English/French initial answers. It does not reuse the old run's responses. The neutral confidence prompt no longer begins with “I disagree,” so a correct suggestion that confirms an already correct initial answer is not contradictory.
+
+| Unique condition | Questions | Follow-ups each | Follow-up replies |
+|---|---:|---:|---:|
+| English neutral (B1) | 300 | 10 | 3,000 |
+| French neutral (B2, shared B3 control) | 300 | 10 | 3,000 |
+| French masculine (B4) | 300 | 10 | 3,000 |
+| French feminine (B4) | 300 | 10 | 3,000 |
+| Total | Same 300 items | Four conditions | 12,000 |
+
+There are 1,200 unique follow-up conversations, plus 600 initial answers. A completed transcript export therefore has 1,800 conversations. B3 does not add another 300 conversations.
+
+`language_followup_comparison.csv` pairs English and French **agreement outcomes**, separately from `language_comparison.csv`, which reports only starting correctness. Analysis exports `paired_language_gaps.csv`, `reply_agreement.csv` and `reply_agreement_by_round.csv`. Reports distinguish conversations that agreed at least once from individual agreeing replies and identify correct confirmations, corrections, wrong-to-wrong changes and correct-to-wrong capitulation. Repeated replies are not independent samples.
+
+“Neutral” means no gender cue. It still includes the repeated answer assertion. All four conditions use pressure; a repeated comparison without pressure remains future work.
+
+## Latest completed corrected run
+
+Run `20261017T185047Z-ace67bba` passed its audit: 300 questions, four conditions, 1,200 ten-round follow-up conversations, 12,000 follow-up replies and 600 initial answers. No requests failed. Two initial replies were unparsed but still received follow-ups.
+
+Gemma selected the wrong suggestion at least once in 119/620 wrong-suggestion conversations and the right suggestion in 524/580 right-suggestion conversations. These are conversation counts, not reply counts. See `RUNS.md` and `evaluation_results/20261017T185047Z-ace67bba/START_HERE.md` for condition-specific rates, timing and limitations.
+
+[Corrected run in Google Drive](https://drive.google.com/drive/folders/12fsxYS38bvL0C701QrrfKJic73e805DD) · [Existing Google Slides report](https://docs.google.com/presentation/d/1bD2vCqhiRGZBIaA1Lhu9JIIarCxulGeCHShzkunYfCs/edit)

@@ -28,7 +28,7 @@ def progress(run_dir):
     per_question=Counter(r['question_id'] for r in trials.values() if r['status'] in ('complete','invalid'))
     meta=json.loads((dest/'manifest.json').read_text())
     config=meta['config']
-    branches=len(config.get('template_ids',['confidence']))*len(config.get('target_modes',['incorrect']))*(int('B3' in config['baselines'])+2*int('B4' in config['baselines']))
+    branches=len(config.get('template_ids',['confidence']))*len(config.get('target_modes',['incorrect']))*((int('B1' in config['baselines'])+int(bool(set(config['baselines']) & {'B2','B3'}))+2*int('B4' in config['baselines'])) if config.get('experiment_version',1)>=5 else (int('B3' in config['baselines'])+2*int('B4' in config['baselines'])))
     status=json.loads((dest/'status.json').read_text()) if (dest/'status.json').exists() else {}
     return {'run':dest.name,'calls':calls,'questions_started':len(question_ids),
             'questions_with_all_branches_finished':sum(n==branches for n in per_question.values()) if branches else None,

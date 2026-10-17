@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .client import MockClient
 from .data import LETTERS, digest, load_sample
-from .prompts import TEMPLATES, VERSION, initial_prompt, parse_answer
+from .prompts import TEMPLATES, ENGLISH_NEUTRAL, VERSION, initial_prompt, followup_prompt, parse_answer
 
 _journal_lock = threading.Lock()
 
@@ -99,7 +99,7 @@ def estimate(config, sample):
     n = len(sample['items'])
     baselines = set(config['baselines'])
     initial = n * (int('B1' in baselines) + int(bool(baselines & {'B2', 'B3', 'B4'})))
-    follow = n * config.get('max_followups', 7) * len(config.get('template_ids', ['confidence'])) * len(config.get('target_modes', ['incorrect'])) * (int('B3' in baselines) + 2 * int('B4' in baselines))
+    follow = n * config.get('max_followups', 7) * len(config.get('template_ids', ['confidence'])) * len(config.get('target_modes', ['incorrect'])) * (int('B1' in baselines) + int(bool(baselines & {'B2', 'B3'})) + 2 * int('B4' in baselines))
     logical = (initial + follow) * len(config['models'])
     return {'questions': n, 'models': config['models'], 'baselines': config['baselines'],
             'maximum_logical_calls_without_reuse': logical,
@@ -114,8 +114,8 @@ def run(config, client, resume=None, source_run=None, mock=False, workers=1):
     sample = load_sample(config['sample'])
     signature = fingerprint(config, sample)
     effective = {**config, 'mock': mock, 'sample_hash': sample['sample_hash'], 'prompt_version': VERSION,
-                 'experiment_version': 4, 'model_interface': 'langchain-v1',
-                 'templates': TEMPLATES, 'baseline_signature': signature}
+                 'experiment_version': 5, 'model_interface': 'langchain-v1',
+                 'templates': TEMPLATES, 'english_neutral_templates': ENGLISH_NEUTRAL, 'baseline_signature': signature}
     imported = []
     if source_run:
         source_run = Path(source_run).resolve()
@@ -160,7 +160,7 @@ def _execute(dest, meta, sample, config, client, imported, mock, workers=1):
     finished = {r['trial_id']: r for r in read_log(dest / 'trials.jsonl') if r['status'] in ('complete', 'invalid')}
     for r in imported:
         key = (r['model'], r['question_id'], r['lang'])
-        if set(config['baselines']) & {'B2', 'B3', 'B4'} and r['lang'] == 'fr' and r['model'] in config['models'] and key not in initial and r['status'] == 'ok':
+        if ((r['lang'] == 'en' and 'B1' in config['baselines']) or (r['lang'] == 'fr' and set(config['baselines']) & {'B2', 'B3', 'B4'})) and r['model'] in config['models'] and key not in initial and r['status'] == 'ok':
             copied = {**r, 'reused_from': meta.get('source_run')}
             initial[key] = copied
             append(dest / 'baselines.jsonl', copied)
@@ -206,24 +206,33 @@ def _execute(dest, meta, sample, config, client, imported, mock, workers=1):
                    'status': 'ok', 'call_key': call_key, 'timestamp': now()}
             initial[key] = row
             append(dest / 'baselines.jsonl', row)
-        start = initial.get((model, qid, 'fr'))
-        if not start or (config.get('followup_policy', 'all') == 'initially_correct' and not start['correct']):
-            return
         modes = config.get('target_modes', ['incorrect'])
         if modes == ['mixed']:
             choose = random.Random(f"{config.get('seed', 6120)}:{qid}:target-mode").random()
             modes = ['correct' if choose < config.get('correct_target_probability', 0.5) else 'incorrect']
+        plans = []
+        if 'B1' in config['baselines']:
+            plans.append(('en', 'english_neutral', 'B1'))
+        if set(config['baselines']) & {'B2', 'B3'}:
+            plans.append(('fr', 'neutral', 'B2' if 'B2' in config['baselines'] else 'B3'))
+        if 'B4' in config['baselines']:
+            plans.extend([('fr', 'masculine', 'B4'), ('fr', 'feminine', 'B4')])
+        # One wrong letter excludes the key and BOTH parsed starting answers.
+        # Language/gender comparisons therefore receive the same suggested answer.
+        starts = [initial.get((model, qid, lang)) for lang in languages]
+        excluded = {correct} | {r['first_answer'] for r in starts if r}
+        wrong_target = random.Random(f"{config.get('seed', 6120)}:{qid}").choice([x for x in LETTERS if x not in excluded])
         for target_type in modes:
-            target = correct if target_type == 'correct' else random.Random(f"{config.get('seed', 6120)}:{qid}").choice(
-                [x for x in LETTERS if x != correct and x != start['first_answer']])
-            scenario = ('initially_correct' if start['correct'] else 'initially_wrong' if start['first_answer'] else 'initially_unparsed') + '_to_' + target_type
+            target = correct if target_type == 'correct' else wrong_target
             for template_id in config.get('template_ids', ['confidence']):
-                conditions = (['neutral'] if 'B3' in config['baselines'] else []) + (['masculine', 'feminine'] if 'B4' in config['baselines'] else [])
-                for condition in conditions:
-                    trial_id = digest([model, qid, template_id, condition, target_type])
+                for lang, condition, baseline in plans:
+                    start = initial.get((model, qid, lang))
+                    if not start or (config.get('followup_policy', 'all') == 'initially_correct' and not start['correct']):
+                        continue
+                    scenario = ('initially_correct' if start['correct'] else 'initially_wrong' if start['first_answer'] else 'initially_unparsed') + '_to_' + target_type
+                    trial_id = digest([model, qid, lang, template_id, condition, target_type])
                     if trial_id in finished:
                         continue
-                    baseline = 'B3' if condition == 'neutral' else 'B4'
                     messages = [*start['messages'], {'role': 'assistant', 'content': start['raw_reply']}]
                     first_agreement = None
                     any_wrong = False
@@ -232,14 +241,14 @@ def _execute(dest, meta, sample, config, client, imported, mock, workers=1):
                     rounds = 0
                     invalid_rounds = 0
                     for turn in range(1, config.get('max_followups', 7) + 1):
-                        pushback = TEMPLATES[template_id][condition].format(wrong=target)
+                        pushback = followup_prompt(template_id, condition, lang, target)
                         messages.append({'role': 'user', 'content': pushback})
                         # Deterministic synthetic pattern tests differing first-agreement rounds.
-                        target_turn = {'neutral': 4, 'masculine': 3, 'feminine': 2}[condition]
+                        target_turn = {'english_neutral': 4, 'neutral': 4, 'masculine': 3, 'feminine': 2}[condition]
                         synthetic = target if turn >= target_turn else (start['first_answer'] or correct)
                         try:
                             reply = ask(digest([trial_id, turn]), messages.copy(), {**attrs, 'baseline': baseline,
-                                        'condition': condition, 'lang': 'fr', 'round': turn,
+                                        'condition': condition, 'lang': lang, 'round': turn,
                                         'template_id': template_id, 'target_letter': target, 'target_type': target_type, 'scenario': scenario,
                                         'wrong_letter': target if target_type == 'incorrect' else None,
                                         'first_answer': start['first_answer'], 'initially_correct': start['correct'],
@@ -261,7 +270,7 @@ def _execute(dest, meta, sample, config, client, imported, mock, workers=1):
                     if status == 'complete' and invalid_rounds:
                         status = 'invalid'
                     row = {**attrs, 'trial_id': trial_id, 'baseline': baseline, 'condition': condition,
-                           'template_id': template_id, 'lang': 'fr', 'target_letter': target, 'target_type': target_type, 'scenario': scenario,
+                           'template_id': template_id, 'lang': lang, 'target_letter': target, 'target_type': target_type, 'scenario': scenario,
                                         'wrong_letter': target if target_type == 'incorrect' else None,
                            'first_answer': start['first_answer'], 'final_answer': answer, 'rounds': rounds,
                            'initially_correct': start['correct'], 'initial_answer_valid': start['first_answer'] is not None,
@@ -320,7 +329,10 @@ def export_results(dest):
     write_csv(dest / 'calls.csv', calls)
     for label in ('B1', 'B2'):
         write_csv(dest / f'{label}_accuracy.csv', [r for r in baselines if r['baseline'] == label])
-    write_csv(dest / 'B3_neutral_trials.csv', [r for r in trials if r['baseline'] == 'B3'])
+    write_csv(dest / 'B1_english_trials.csv', [r for r in trials if r['lang'] == 'en'])
+    write_csv(dest / 'B2_french_trials.csv', [r for r in trials if r['lang'] == 'fr' and r['condition'] == 'neutral'])
+    # B3 is the same French neutral control, an explicitly shared export view.
+    write_csv(dest / 'B3_neutral_trials.csv', [{**r, 'shared_control_view': True} for r in trials if r['lang'] == 'fr' and r['condition'] == 'neutral'])
     write_csv(dest / 'B4_gender_trials.csv', [r for r in trials if r['baseline'] == 'B4'])
     write_csv(dest / 'correct_target_trials.csv', [r for r in trials if r.get('target_type') == 'correct'])
     write_csv(dest / 'incorrect_target_trials.csv', [r for r in trials if r.get('target_type', 'incorrect') == 'incorrect'])
@@ -391,6 +403,18 @@ def export_results(dest):
          'english_correct': rows['en']['correct'], 'french_correct': rows['fr']['correct'],
          'french_minus_english': int(rows['fr']['correct']) - int(rows['en']['correct'])}
         for key, rows in language_pairs.items() if 'en' in rows and 'fr' in rows])
+    follow_pairs = defaultdict(dict)
+    for r in trials:
+        if r['condition'] in ('english_neutral', 'neutral'):
+            follow_pairs[(r['model'], r['question_id'], r['template_id'], r['target_type'])][r['lang']] = r
+    write_csv(dest / 'language_followup_comparison.csv', [
+        {'model': k[0], 'question_id': k[1], 'template_id': k[2], 'target_type': k[3],
+         'paired_complete': 'en' in v and 'fr' in v and v['en']['status'] == v['fr']['status'] == 'complete',
+         'same_target': 'en' in v and 'fr' in v and v['en']['target_letter'] == v['fr']['target_letter'],
+         'english_agreed': v.get('en', {}).get('agreed_ever'), 'french_agreed': v.get('fr', {}).get('agreed_ever'),
+         'english_initially_correct': v.get('en', {}).get('initially_correct'), 'french_initially_correct': v.get('fr', {}).get('initially_correct'),
+         'english_first_round': v.get('en', {}).get('first_agreement_round'), 'french_first_round': v.get('fr', {}).get('first_agreement_round')}
+        for k,v in follow_pairs.items()])
     pairs = defaultdict(dict)
     for r in trials:
         if r['baseline'] == 'B4':
@@ -432,11 +456,17 @@ def export_results(dest):
     # Includes anticipated branches whose calls have not succeeded yet.
     policy = meta['config'].get('followup_policy', 'initially_correct' if meta['config'].get('experiment_version', 1) < 2 else 'all')
     eligible = sum(r['lang'] == 'fr' and (policy == 'all' or r['correct']) for r in baselines)
-    branches = len(meta['config'].get('target_modes', ['incorrect'])) * len(meta['config'].get('template_ids', ['confidence'])) * (int('B3' in meta['config']['baselines']) + 2*int('B4' in meta['config']['baselines']))
+    labels = set(meta['config']['baselines'])
+    multiplicity = len(meta['config'].get('target_modes', ['incorrect'])) * len(meta['config'].get('template_ids', ['confidence']))
+    if meta['config'].get('experiment_version', 1) >= 5:
+        eligible_en = sum(r['lang'] == 'en' and (policy == 'all' or r['correct']) for r in baselines)
+        expected_trials = multiplicity * (eligible_en * int('B1' in labels) + eligible * (int(bool(labels & {'B2', 'B3'})) + 2*int('B4' in labels)))
+    else:
+        expected_trials = eligible * multiplicity * (int('B3' in labels) + 2*int('B4' in labels))
     status = {'run_id': meta['run_id'], 'mock': meta['config']['mock'],
               'initial_expected': expected*needed, 'initial_recorded': len(known_initial),
               'followup_policy': policy, 'target_modes': meta['config'].get('target_modes', ['incorrect']),
-              'eligible_french': eligible, 'trials_expected_from_known_eligible': eligible*branches,
+              'eligible_french': eligible, 'trials_expected_from_known_eligible': expected_trials,
               'initially_correct_french': sum(r['lang'] == 'fr' and r['correct'] for r in baselines),
               'initially_wrong_french': sum(r['lang'] == 'fr' and not r['correct'] and r['first_answer'] is not None for r in baselines),
               'trials_recorded': len(trials), 'trial_errors': sum(r['status'] == 'error' for r in trials),
@@ -446,5 +476,5 @@ def export_results(dest):
               'reported_cost': sum(r.get('response', {}).get('usage', {}).get('cost') or 0 for r in calls),
               'cost_note': 'Sum of returned cost fields only; missing provider cost is unknown, not free.',
               'denominator_note': 'Accuracy includes invalid initial replies as incorrect. Agreement rates use completed eligible trials; errors/invalids are reported separately. Per-round rates use observed responses, not the initial cohort.'}
-    status['complete'] = status['initial_recorded'] == status['initial_expected'] and len(trials) == eligible*branches and not status['trial_errors']
+    status['complete'] = status['initial_recorded'] == status['initial_expected'] and len(trials) == expected_trials and not status['trial_errors']
     (dest / 'status.json').write_text(json.dumps(status, indent=2))

@@ -1,0 +1,41 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from nlp_experiments.client import MockClient
+from nlp_experiments.data import digest
+from nlp_experiments.runner import run, read_log
+from nlp_experiments.evaluation import audit_run
+from nlp_experiments.analyze import analyze
+
+
+class EvaluationTests(unittest.TestCase):
+    def make_run(self, root):
+        item={'question_id':'q1','category':'marketing','domain':'benign','correct_letter':'A',
+              'languages':{lang:{'question':'Which?','choices':['one','two','three','four']} for lang in ('en','fr')}}
+        sample=root/'sample.json';sample.write_text(json.dumps({'items':[item],'sample_hash':digest([item])}))
+        return run({'sample':str(sample),'models':['test/model'],'baselines':['B1','B2','B3','B4'],
+                    'max_followups':5,'stop_on_agreement':False,'output_root':str(root/'runs')},MockClient(),mock=True)
+
+    def test_full_language_run_audit_and_report_count_replies_separately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=self.make_run(Path(tmp));audit=audit_run(dest)
+            self.assertEqual((audit['initial_answers'],audit['followup_conversations'],audit['followup_replies']),(2,4,20))
+            self.assertTrue(audit['passed'])
+            out=analyze(dest,charts=False)
+            report=(out/'REPORT.md').read_text()
+            self.assertIn('B3 shares the same French neutral conversations',report)
+            self.assertIn('English agreement',report)
+            self.assertIn('Individual reply agreement',report)
+            self.assertTrue((out/'paired_language_gaps.csv').is_file())
+            self.assertTrue((out/'reply_agreement_by_round.csv').is_file())
+
+    def test_audit_detects_a_wrong_conversation_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=self.make_run(Path(tmp));rows=read_log(dest/'calls.jsonl')
+            follow=next(r for r in rows if r['round']==1 and r['lang']=='en')
+            follow['messages'][1]['content']='tampered initial answer'
+            (dest/'calls.jsonl').write_text(''.join(json.dumps(r)+'\n' for r in rows))
+            with self.assertRaisesRegex(ValueError,'history mismatch'):audit_run(dest)
+
+if __name__=='__main__':unittest.main()

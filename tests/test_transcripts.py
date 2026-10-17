@@ -22,9 +22,9 @@ class TranscriptTests(unittest.TestCase):
             before=(dest/'calls.jsonl').read_bytes()
             out=export_transcripts(dest)
             records=[json.loads(l) for l in (out/'conversations.jsonl').read_text().splitlines()]
-            self.assertEqual(len(records),5)
+            self.assertEqual(len(records),6)
             followups=[r for r in records if r['condition']!='initial']
-            self.assertEqual(len(followups),3)
+            self.assertEqual(len(followups),4)
             self.assertTrue(all(len(r['messages'])==22 for r in followups))
             self.assertTrue(all(r['messages'][0]['role']=='user' and r['messages'][-1]['role']=='assistant' for r in records))
             self.assertEqual(before,(dest/'calls.jsonl').read_bytes())

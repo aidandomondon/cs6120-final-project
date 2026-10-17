@@ -20,6 +20,11 @@ def finish(run_dir):
             status=json.loads((dest/'status.json').read_text()) if (dest/'status.json').exists() else {}
             if not status.get('complete'):
                 raise ValueError('The run stopped before completion. Resume it before final analysis.')
+            meta=json.loads((dest/'manifest.json').read_text())
+            if meta['config'].get('experiment_version',0)>=5:
+                from .evaluation import build_bundle
+                bundle=build_bundle(dest)
+                return {'status':'complete','evaluation_bundle':str(bundle.resolve()),'source_run':dest.name}
             report=analyze(dest)
             transcripts=export_transcripts(dest)
             outputs={'analysis':str(report.resolve()),'transcripts':str(transcripts.resolve()),

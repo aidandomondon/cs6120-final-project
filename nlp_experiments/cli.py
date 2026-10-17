@@ -34,7 +34,7 @@ def main():
             mode.add_argument('--local', action='store_true', help='Use local Ollama without an API key')
             cmd.add_argument('--workers', type=int, default=1, help='Concurrent independent questions (1–16)')
             cmd.add_argument('--resume', help='Existing run directory, exact same config required')
-            cmd.add_argument('--source-run', help='Reuse compatible French B2 baseline from this run')
+            cmd.add_argument('--source-run', help='Reuse compatible initial answers from this run')
     export = sub.add_parser('export')
     export.add_argument('run_dir')
     args = parser.parse_args()

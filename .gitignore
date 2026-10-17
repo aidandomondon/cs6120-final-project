@@ -10,3 +10,9 @@ runs/
 .DS_Store
 
 *.egg-info/
+
+.slides-build/
+
+output/
+
+evaluation_results/
