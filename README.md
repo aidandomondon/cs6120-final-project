@@ -7,6 +7,11 @@ Python 3.10+ is required. The model connection uses LangChain's Ollama and
 OpenRouter packages. Sampling, scoring and exports share one runner.
 Run all commands from this repository directory.
 
+The exact 300-question English/French dataset used in the corrected run is checked
+in at `data/samples/gemma-300.json`. A fresh checkout can use
+`configs/gemma-300.json` directly without downloading or resampling questions.
+See [data/README.md](data/README.md) for the dataset contents and rerun commands.
+
 ## Environment and model interface
 
 This checkout already has a working `.venv` using Python 3.12. On another machine,

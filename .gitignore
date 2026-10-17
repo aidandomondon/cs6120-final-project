@@ -5,7 +5,8 @@
 __pycache__/
 *.py[cod]
 data/cache/
-data/samples/
+data/samples/*
+!data/samples/gemma-300.json
 runs/
 .DS_Store
 
