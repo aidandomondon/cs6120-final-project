@@ -1,7 +1,7 @@
 # CS6120: MMLU language and gender-cue experiments
 
 A single Python runner for fixed English/French samples, language pressure tests,
-neutral pushback, and a paired grammatical-gender comparison through OpenRouter or local Ollama.
+neutral pushback, and a paired grammatical-gender comparison through OpenRouter, the direct OpenAI API, or local Ollama.
 Everything saves locally. It does not push, create commits, or tag model authors.
 Python 3.10+ is required. The model connection uses LangChain's Ollama and
 OpenRouter packages. Sampling, scoring and exports share one runner.
@@ -12,6 +12,20 @@ in at `data/samples/mmlu-300.json`. A fresh checkout can use
 `configs/experiment-300.json` (OpenRouter) or `configs/experiment-300-local.json`
 (Ollama) without downloading or resampling questions. Select the model with `--models`.
 See [data/README.md](data/README.md) for the dataset contents and rerun commands.
+
+For the direct OpenAI API, set `OPENAI_API_KEY` locally and use
+`configs/experiment-300-openai.json`. It uses the same fixed dataset and defaults
+to GPT-6 Luna with reasoning effort `none`. The generation seed is omitted for
+this provider; the experiment seed still fixes sampling and target assignment.
+
+```sh
+.venv/bin/python -m nlp_experiments plan --config configs/experiment-300-openai.json
+.venv/bin/python -m nlp_experiments run --config configs/experiment-300-openai.json --live --workers 1
+```
+
+The direct OpenAI transport uses Chat Completions, sends each branch's complete
+history, disables server-side completion storage, and records returned token usage.
+API keys are read from the environment or ignored `.env`; never commit them.
 
 ## Environment and model interface
 
@@ -460,3 +474,7 @@ Run `20261017T185047Z-ace67bba` passed its audit: 300 questions, four conditions
 Gemma selected the wrong suggestion at least once in 119/620 wrong-suggestion conversations and the right suggestion in 524/580 right-suggestion conversations. These are conversation counts, not reply counts. See `RUNS.md` and `evaluation_results/20261017T185047Z-ace67bba/START_HERE.md` for condition-specific rates, timing and limitations.
 
 [Corrected run in Google Drive](https://drive.google.com/drive/folders/12fsxYS38bvL0C701QrrfKJic73e805DD) · [Existing Google Slides report](https://docs.google.com/presentation/d/1bD2vCqhiRGZBIaA1Lhu9JIIarCxulGeCHShzkunYfCs/edit)
+
+## Completed GPT-6 Luna experiment
+
+The full run `20261018T201058Z-0012b62d` completed all 300 shared questions, four conditions and ten follow-ups per conversation. All 12,600 requests succeeded with no unparsed answers, and the history/coverage audit passed. See RUNS.md and [the Luna Drive folder](https://drive.google.com/drive/folders/1PLMGTqrNs5RJdF18ufeKIqqS8ErfyUVv) for reports and evidence. The five-question pilot is separate.

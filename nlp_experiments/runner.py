@@ -55,8 +55,8 @@ def write_csv(path, rows, fields=None):
 
 
 def validate_config(config):
-    if config.get('provider', 'openrouter') not in ('openrouter', 'ollama'):
-        raise ValueError('provider must be openrouter or ollama')
+    if config.get('provider', 'openrouter') not in ('openrouter', 'openai', 'ollama'):
+        raise ValueError('provider must be openrouter, openai or ollama')
     if config.get('followup_policy', 'all') not in ('all', 'initially_correct'):
         raise ValueError('followup_policy must be all or initially_correct')
     modes = config.get('target_modes', ['incorrect'])

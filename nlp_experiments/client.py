@@ -11,8 +11,9 @@ def load_env(path='.env'):
     if not Path(path).exists():
         return
     for line in Path(path).read_text().splitlines():
-        if line.strip().startswith('OPENROUTER_API_KEY='):
-            os.environ.setdefault('OPENROUTER_API_KEY', line.split('=', 1)[1].strip().strip('\"\''))
+        if line.strip().startswith(('OPENROUTER_API_KEY=', 'OPENAI_API_KEY=')):
+            name, value = line.strip().split('=', 1)
+            os.environ.setdefault(name, value.strip().strip('\"\''))
 
 
 class FatalAPIError(ValueError):
@@ -53,6 +54,8 @@ class LangChainClient:
         self._model_lock = threading.Lock()
         if provider == 'openrouter' and not os.environ.get('OPENROUTER_API_KEY'):
             raise ValueError('Set OPENROUTER_API_KEY in the environment or local .env')
+        if provider == 'openai' and not os.environ.get('OPENAI_API_KEY'):
+            raise ValueError('Set OPENAI_API_KEY in the environment or local .env')
 
     @classmethod
     def from_config(cls, config):
@@ -82,7 +85,7 @@ class LangChainClient:
                     code = getattr(getattr(exc, 'response', None), 'status_code', None)
                 record_attempt({'status': 'error', 'error_type': type(exc).__name__, 'http_status': code,
                                 'attempt': attempt + 1, 'latency_seconds': time.monotonic() - started,
-                                'model_interface': 'langchain'})
+                                'model_interface': 'openai_direct' if self.provider == 'openai' else 'langchain'})
                 if code in (400, 401, 402, 403, 404, 422):
                     raise FatalAPIError(f'{self.provider} rejected the request (HTTP {code}); check credentials, model ID and settings') from None
                 retryable = (code in (408, 429) or (isinstance(code, int) and code >= 500)
@@ -97,7 +100,7 @@ class LangChainClient:
             # Journal failures must propagate. They are not a reason to call the model again.
             record_attempt({'status': 'ok', 'raw_reply': text, 'response': response,
                             'attempt': attempt + 1, 'latency_seconds': time.monotonic() - started,
-                            'model_interface': 'langchain'})
+                            'model_interface': 'openai_direct' if self.provider == 'openai' else 'langchain'})
             return text
 
 
