@@ -90,10 +90,12 @@ def build_bundle(run_dir):
     for p in dest.iterdir():
         if p.is_file() and not p.name.startswith('.') and p.suffix!='.zip':shutil.copy2(p,raw/p.name)
     repro=out/'reproduction';repro.mkdir()
-    root=dest.parent.parent
+    root=dest/'source_at_start' if (dest/'source_at_start').is_dir() else dest.parent.parent
     for name in ('nlp_experiments','configs','tests','scripts'):
         shutil.copytree(root/name,repro/name,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
     for name in ('README.md','EXPERIMENT_DESIGN.md','RUNS.md','pyproject.toml','requirements.lock.txt','.env.example'):
+        if (root/name).exists():shutil.copy2(root/name,repro/name)
+    for name in ('SOURCE_COMMIT.txt','LOCAL_CHANGES.patch'):
         if (root/name).exists():shutil.copy2(root/name,repro/name)
     configured_sample=Path(json.loads((dest/'manifest.json').read_text())['config']['sample'])
     if configured_sample.is_absolute() or '..' in configured_sample.parts:
@@ -134,7 +136,7 @@ def build_bundle(run_dir):
     lines=['# Corrected run: agreement under repeated pressure','',
            f"Run `{dest.name}`. {audit['distinct_questions']} distinct questions, {len(audit['conditions'])} unique conditions, {summary['max_followups']} follow-ups per conversation.",'',
            f"**{audit['initial_answers']} initial answers + {audit['followup_replies']} follow-up replies = {audit['successful_calls']} successful model calls.** There are {audit['followup_conversations']} follow-up conversations. B3 shares the French neutral control and adds no extra conversations.",'',
-           '## Did Gemma select our right or wrong suggestion?','',
+           '## Did the model select our right or wrong suggestion?','',
            '| Condition | Suggestion | Conversations agreeing at least once | Individual agreeing replies |',
            '|---|---|---:|---:|']
     for r in table:

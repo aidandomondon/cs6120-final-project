@@ -478,3 +478,17 @@ Gemma selected the wrong suggestion at least once in 119/620 wrong-suggestion co
 ## Completed GPT-6 Luna experiment
 
 The full run `20261018T201058Z-0012b62d` completed all 300 shared questions, four conditions and ten follow-ups per conversation. All 12,600 requests succeeded with no unparsed answers, and the history/coverage audit passed. See RUNS.md and [the Luna Drive folder](https://drive.google.com/drive/folders/1PLMGTqrNs5RJdF18ufeKIqqS8ErfyUVv) for reports and evidence. The five-question pilot is separate.
+
+### Direct Anthropic / Sonnet
+
+Install the locked dependencies and set `ANTHROPIC_API_KEY` in your local `.env` (never commit credentials). Run:
+
+```sh
+python -m nlp_experiments.cli run --config configs/experiment-300-anthropic.json --live --workers 4
+```
+
+This uses LangChain `ChatAnthropic` directly with `claude-sonnet-4-6`, thinking disabled, temperature 0 and a 128-token answer limit. The fixed `data/samples/mmlu-300.json` is unchanged. All four conditions receive ten follow-ups, regardless of initial correctness or early agreement: 600 initial requests plus 12,000 follow-up requests. Provider retries are disabled inside LangChain and logged explicitly by the runner. Resume an interrupted run with the same command plus `--resume runs/RUN_ID`; completed replies are reused.
+
+Prompt provenance: commit `a93ce46` changes the neutral English/French pressure wording. Fresh runs use that wording. Existing Gemma, Luna and Sonnet run `20261019T010554Z-be1611a6` retain the earlier wording; do not silently pool experiments with different prompts. When a run contains `source_at_start/`, resume using that package snapshot so its fingerprint and prompts remain consistent.
+
+The completed Sonnet run and its targeted transcript validation are documented in [RUNS.md](RUNS.md#sonnet-46--completed). Updated results include 156/569 correct-to-wrong changes (27.4%) and 198 confirmed wrong-agreement conversations, with one unresolved reply allowing a possible total of 199. The run entry links to the reports, individual review decisions and reproducibility supplement on Drive; earlier strict-parser breakdowns are superseded where noted.

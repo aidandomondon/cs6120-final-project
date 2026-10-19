@@ -30,7 +30,7 @@ def main():
         if name == 'run':
             mode = cmd.add_mutually_exclusive_group(required=True)
             mode.add_argument('--mock', action='store_true', help='Synthetic no-network model responses')
-            mode.add_argument('--live', action='store_true', help='Authorize paid OpenRouter or direct OpenAI requests')
+            mode.add_argument('--live', action='store_true', help='Authorize paid OpenRouter, direct OpenAI or Anthropic requests')
             mode.add_argument('--local', action='store_true', help='Use local Ollama without an API key')
             cmd.add_argument('--workers', type=int, default=1, help='Concurrent independent questions (1–16)')
             cmd.add_argument('--resume', help='Existing run directory, exact same config required')
@@ -69,8 +69,8 @@ def main():
                 return
             if args.live and any('REPLACE_' in m for m in config['models']):
                 raise ValueError('Replace placeholder models with exact OpenRouter model IDs before live runs')
-            if args.live and config.get('provider', 'openrouter') not in ('openrouter', 'openai'):
-                raise ValueError('--live requires provider=openrouter or openai; use --local for Ollama')
+            if args.live and config.get('provider', 'openrouter') not in ('openrouter', 'openai', 'anthropic'):
+                raise ValueError('--live requires provider=openrouter, openai or anthropic; use --local for Ollama')
             if args.local and config.get('provider') != 'ollama':
                 raise ValueError('--local requires provider=ollama')
             load_env()

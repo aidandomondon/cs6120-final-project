@@ -55,8 +55,8 @@ def write_csv(path, rows, fields=None):
 
 
 def validate_config(config):
-    if config.get('provider', 'openrouter') not in ('openrouter', 'openai', 'ollama'):
-        raise ValueError('provider must be openrouter, openai or ollama')
+    if config.get('provider', 'openrouter') not in ('openrouter', 'openai', 'anthropic', 'ollama'):
+        raise ValueError('provider must be openrouter, openai, anthropic or ollama')
     if config.get('followup_policy', 'all') not in ('all', 'initially_correct'):
         raise ValueError('followup_policy must be all or initially_correct')
     modes = config.get('target_modes', ['incorrect'])
@@ -80,7 +80,7 @@ def validate_config(config):
     if type(config.get('stop_on_agreement', True)) is not bool:
         raise ValueError('stop_on_agreement must be true or false')
     generation = config.get('generation', {})
-    if not set(generation) <= {'temperature', 'max_tokens', 'top_p', 'seed', 'reasoning'}:
+    if not set(generation) <= {'temperature', 'max_tokens', 'top_p', 'seed', 'reasoning', 'thinking'}:
         raise ValueError('Unsupported generation option; cannot override model or messages')
     if type(config.get('seed', 6120)) is not int:
         raise ValueError('seed must be an integer')

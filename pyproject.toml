@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cs6120-experiments"
 version = "0.1.0"
-description = "Paired MMLU experiments using LangChain with OpenRouter or local Ollama"
+description = "Paired MMLU pressure experiments with pluggable hosted and local models"
 requires-python = ">=3.10"
-dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9", "httpx==0.28.1"]
+dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9", "httpx==0.28.1", "langchain-anthropic==1.7.6"]
 
 [project.optional-dependencies]
 analysis = ["matplotlib"]

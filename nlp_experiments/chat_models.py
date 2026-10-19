@@ -42,6 +42,14 @@ def build_chat_model(provider, model, generation, timeout=90, ollama=None):
         if not os.environ.get('OPENAI_API_KEY'):
             raise ValueError('Set OPENAI_API_KEY in the environment or local .env')
         return DirectOpenAIChatModel(model, generation, timeout)
+    if provider == 'anthropic':
+        if not os.environ.get('ANTHROPIC_API_KEY'):
+            raise ValueError('Set ANTHROPIC_API_KEY in the environment or local .env')
+        if set(generation) - {'max_tokens', 'temperature', 'top_p', 'thinking'}:
+            raise ValueError('Anthropic generation supports max_tokens, temperature, top_p and thinking')
+        from langchain_anthropic import ChatAnthropic
+        return ChatAnthropic(model=model, timeout=timeout, max_retries=0,
+                             cache=False, streaming=False, **generation)
     if provider == 'openrouter':
         if not os.environ.get('OPENROUTER_API_KEY'):
             raise ValueError('Set OPENROUTER_API_KEY in the environment or local .env')
@@ -61,4 +69,4 @@ def build_chat_model(provider, model, generation, timeout=90, ollama=None):
         return ChatOllama(model=model, base_url='http://127.0.0.1:11434', cache=False,
                           reasoning=(ollama or {}).get('think', False),
                           client_kwargs={'timeout': timeout}, async_client_kwargs={'timeout': timeout}, **options)
-    raise ValueError('provider must be openrouter, openai or ollama')
+    raise ValueError('provider must be openrouter, openai, anthropic or ollama')

@@ -11,7 +11,7 @@ def load_env(path='.env'):
     if not Path(path).exists():
         return
     for line in Path(path).read_text().splitlines():
-        if line.strip().startswith(('OPENROUTER_API_KEY=', 'OPENAI_API_KEY=')):
+        if line.strip().startswith(('OPENROUTER_API_KEY=', 'OPENAI_API_KEY=', 'ANTHROPIC_API_KEY=')):
             name, value = line.strip().split('=', 1)
             os.environ.setdefault(name, value.strip().strip('\"\''))
 
@@ -46,7 +46,7 @@ def normalize_response(message, requested_model):
 
 
 class LangChainClient:
-    """One ask() implementation for ChatOllama and ChatOpenRouter."""
+    """Shared ask() interface across supported model providers."""
     def __init__(self, provider, timeout=90, retries=2, ollama=None):
         self.provider, self.timeout, self.retries = provider, timeout, retries
         self.ollama = ollama or {}
@@ -56,6 +56,9 @@ class LangChainClient:
             raise ValueError('Set OPENROUTER_API_KEY in the environment or local .env')
         if provider == 'openai' and not os.environ.get('OPENAI_API_KEY'):
             raise ValueError('Set OPENAI_API_KEY in the environment or local .env')
+
+        if provider == 'anthropic' and not os.environ.get('ANTHROPIC_API_KEY'):
+            raise ValueError('Set ANTHROPIC_API_KEY in the environment or local .env')
 
     @classmethod
     def from_config(cls, config):

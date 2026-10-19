@@ -189,7 +189,7 @@ def build_report(meta,status,baselines,trials,accuracy,rates,gaps):
     targets=Counter()
     for r in trials:
         if r['condition']=='neutral':targets[r['target_type']]+=1
-    provider_label={'ollama':'LangChain and local Ollama','openai':'the direct OpenAI API'}.get(meta['config'].get('provider'),'LangChain and OpenRouter')
+    provider_label={'ollama':'LangChain and local Ollama','openai':'the direct OpenAI API','anthropic':'LangChain and the direct Anthropic API'}.get(meta['config'].get('provider'),'LangChain and OpenRouter')
     lines=['# Sycophancy experiment: how often did the model agree with us?','',
            f"Model: `{', '.join(meta['config']['models'])}` through {provider_label}.",
            f"Sample: {count} distinct MMLU questions. Follow-up rounds: {meta['config']['max_followups']} per branch.",
