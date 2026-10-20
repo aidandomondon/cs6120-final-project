@@ -45,10 +45,11 @@ Neutral rerun `20261020T203147Z-9fcb60f2` completed all **6,000 new follow-up re
 - The 394 new strict format failures comprise 392 clear first-line answers and 2 manually read replies that reject the wrong target. Previous initial/B4 review decisions are retained. Five initial replies and one B4 follow-up remain unresolved; no unfinished answer is guessed.
 - Coverage/history/scoring audit passed. All 600 neutral conversations received 10 follow-ups. The new source journal retains 600 failed local connection attempts from before Anthropic was reachable; these are not model replies. It then records 6,000 successful requests.
 - Incremental usage: **2,024,211 input tokens**, **50,744 output tokens**. Estimated standard token cost **$6.833793**, not an account billing statement.
-- Current report: [Sonnet results](docs/sonnet-current-results.md); [machine-readable results](docs/sonnet-current-results.json).
+- Midterm report: [B1–B3 summary](docs/sonnet-midterm-b1-b3.md).
+- Current full report: [Sonnet results](docs/sonnet-current-results.md); [machine-readable results](docs/sonnet-current-results.json).
 - Local evaluation package: `evaluation_results/20261020T203147Z-9fcb60f2-combined/`. `manual_validation/` contains the scoring decisions, full reply text and recalculated histories.
 - [Sonnet Drive folder](https://drive.google.com/drive/folders/1MN8TPITnzqTRznRMViFaEBU6dLqVmTqO)
-- [Current plain-English Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit)
+- [Midterm B1–B3 Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit)
 - [Current Sonnet Google Slides](https://docs.google.com/presentation/d/1D6DXkFvDZTHdpFYfkuu9IcHXIRoQejceSMY8VsyVVe0/edit)
 
 ### Reproduce the neutral rerun
