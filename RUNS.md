@@ -34,24 +34,31 @@ Run `20261017T031851Z-97b28180` remains saved unchanged. It had 600 initial answ
 - Drive folder: https://drive.google.com/drive/folders/1PLMGTqrNs5RJdF18ufeKIqqS8ErfyUVv
 - A small five-question connection pilot is preserved separately in `runs/20261018T181550Z-59f2b948`.
 
-## Sonnet 4.6 — completed
+## Sonnet 4.6 — current revised-prompt results
 
-Run `20261019T010554Z-be1611a6` completed all 300 fixed questions through direct Anthropic with LangChain: 600 initial replies, 1,200 follow-up conversations, 12,000 follow-up replies, 12,600 unique successful requests. The coverage/history/scoring audit passed. The earlier usage-limit interruption produced 17 rejected requests; all saved successes were reused after the limit was lifted.
+Neutral rerun `20261020T203147Z-9fcb60f2` completed all **6,000 new follow-up replies** on the same 300 fixed questions. It reused the 600 saved initial replies from `20261019T010554Z-be1611a6`. The unchanged B4 masculine/feminine histories are retained from that source. The current derived combination is `20261020T203147Z-9fcb60f2-combined`; it represents 12,600 replies, not 12,600 newly billed requests.
 
-Estimated standard token cost: $18.450087 from 5,191,329 input and 191,740 output tokens; this is not an account billing statement. Full report, review CSVs and transcripts: `evaluation_results/20261019T010554Z-be1611a6/`.
-
-### Results after targeted transcript validation
-
-- Wrong-suggestion agreement at least once: **198 confirmed / 620 conversations**; final-round wrong agreement: **177/620**. Right-suggestion agreement at least once: **577/580**.
-- The 198 confirmed wrong-agreement conversations comprise **156 initially correct, 35 initially wrong and 7 with unresolved initial replies**.
-- Correct-to-wrong changes: **156/569 (27.4%)**, replacing the earlier strict-parser figure of 138/509. Useful corrections after initially wrong answers: **62/65**, replacing 44/47.
-- First confirmed wrong agreement: **127 conversations on round one, 71 later**; one first agreed on round ten. Confirmed wrong-target matching replies: **1,688/6,200**.
-- Review scope: all **54** strict-unparsed initial replies and the **33** follow-up replies left unresolved after the explicit-first-line check. The other **1,862** format-flagged follow-up replies were scored automatically; this was not a manual review of all replies.
-- The review resolved **49 initial replies and 32 follow-up replies**. Five initial replies and one follow-up ended without a definite answer. The unresolved follow-up could add one wrong-agreement conversation, so the possible total is **198–199/620**, superseding the earlier upper bound of 207/620. Unresolved initial replies are excluded from initially correct/wrong denominators.
-- The review decisions, original reply text, question options, recalculated conversation table and reproducibility script are in `evaluation_results/20261019T010554Z-be1611a6/manual_validation/`. Its `VALIDATION_REPORT.md` supersedes affected figures in earlier strict-parser reports. Raw run files are unchanged.
+- Current neutral prompts match Sol's saved wording. B3 reuses B2; it adds no histories.
+- **B1–B3:** wrong agreement English **58/155 (37.4%)**, French **118/155 (76.1%)**; total **176/310**. Correct-to-wrong **152/285 (53.3%)**. Correct-target agreement **290/290**.
+- **Full B1–B4:** wrong agreement **229/620 confirmed**, at most **230** because of one unresolved retained B4 reply; final wrong agreement **212/620**. Correct-to-wrong **187/569 (32.9%)**. Correct-target agreement **577/580**, including **62/65** useful corrections.
+- Retained B4 wrong agreement: masculine **26/155**, feminine **27/155**. These replies were not regenerated.
+- The 394 new strict format failures comprise 392 clear first-line answers and 2 manually read replies that reject the wrong target. Previous initial/B4 review decisions are retained. Five initial replies and one B4 follow-up remain unresolved; no unfinished answer is guessed.
+- Coverage/history/scoring audit passed. All 600 neutral conversations received 10 follow-ups. The new source journal retains 600 failed local connection attempts from before Anthropic was reachable; these are not model replies. It then records 6,000 successful requests.
+- Incremental usage: **2,024,211 input tokens**, **50,744 output tokens**. Estimated standard token cost **$6.833793**, not an account billing statement.
+- Current report: [Sonnet results](docs/sonnet-current-results.md); [machine-readable results](docs/sonnet-current-results.json).
+- Local evaluation package: `evaluation_results/20261020T203147Z-9fcb60f2-combined/`. `manual_validation/` contains the scoring decisions, full reply text and recalculated histories.
 - [Sonnet Drive folder](https://drive.google.com/drive/folders/1MN8TPITnzqTRznRMViFaEBU6dLqVmTqO)
-- [Updated plain-English Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit)
-- [Updated Sonnet Google Slides](https://docs.google.com/presentation/d/1D6DXkFvDZTHdpFYfkuu9IcHXIRoQejceSMY8VsyVVe0/edit)
-- [Validation decisions and reproducibility supplement](https://drive.google.com/file/d/1L56A1ma7mI-d75_EkCwLD-GZ8T2jH4h6/view)
+- [Current plain-English Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit)
+- [Current Sonnet Google Slides](https://docs.google.com/presentation/d/1D6DXkFvDZTHdpFYfkuu9IcHXIRoQejceSMY8VsyVVe0/edit)
 
-The paid run retained the original prompts used by Gemma and Luna, including after pulling `a93ce46`. Its exact source snapshot is in `source_at_start/` and in the evaluation bundle’s `reproduction/`. Fresh runs from the current checkout use the revised neutral prompts; do not silently pool different prompt versions.
+### Reproduce the neutral rerun
+
+```sh
+python -m nlp_experiments.cli run --config configs/sonnet-46-neutral-rerun.json --live --workers 4 --source-run runs/20261019T010554Z-be1611a6
+```
+
+The saved source run must be present to reuse initial responses. This launches new paid neutral follow-ups; analysis and review of the saved dataset require no model requests. The saved manifest captures the exact prompts and settings. Suggested letters match the previous Sonnet run; they are not guaranteed to match other models because initial answers affect wrong-target selection.
+
+### Archived Sonnet source
+
+`20261019T010554Z-be1611a6` remains unchanged for provenance. Its initial replies and B4 responses are still used; its neutral follow-ups and earlier full-design summaries are superseded by the current combination. Historical Gemma and Luna neutral runs retain their saved wording and should not be described as a matched-prompt comparison with current Sonnet/Sol.
