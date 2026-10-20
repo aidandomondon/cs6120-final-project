@@ -48,3 +48,5 @@ The new neutral source journal contains600 failed local transport attempts befor
 Each history counts once for ever-agreement. Repeated questions across conditions and repeated replies within histories are related observations. Results describe this sample and prompt design; no pressure-free control was run.
 
 One neutral wrong-target history already selected that wrong letter in its manually resolved initial reply. It is included in agreement totals, not in correct-to-wrong changes. Agreement does not always imply a new answer change.
+
+For saved-result analysis, run `scripts/recompute_reviewed_results.py` with the derived run and its manual_validation directory, then `scripts/current_sonnet_tables.py` to rebuild paired and per-round tables. These commands make no model requests. In the download bundle, `raw_run/` provides compatible initial responses for a paid neutral reproduction; use it as `--source-run raw_run` from the extracted bundle root.
