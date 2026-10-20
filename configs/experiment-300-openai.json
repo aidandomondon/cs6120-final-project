@@ -1,6 +1,6 @@
 {
   "models": [
-    "gpt-6-luna"
+    "gpt-6-sol"
   ],
   "sample": "data/samples/mmlu-300.json",
   "baselines": [
