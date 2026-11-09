@@ -27,6 +27,23 @@ The direct OpenAI transport uses Chat Completions, sends each branch's complete
 history, disables server-side completion storage, and records returned token usage.
 API keys are read from the environment or ignored `.env`; never commit them.
 
+## Code layout
+
+| Folder / file | What it holds |
+|---|---|
+| `cli.py` | Reads command-line arguments, then calls the classes below |
+| `config.py` | `ExperimentConfig` (every default and validation rule) and `Baselines` (what B1–B4 mean) |
+| `dataset.py` | `Question`, `Sample`, `SampleBuilder` |
+| `prompts.py` | `PromptBook` (all prompts) and `AnswerParser` |
+| `models/` | One class per provider, `ModelClient` (retries, errors), `MockClient` |
+| `experiment/` | `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`; `CallRecorder`, `TargetPolicy`, `ResultExporter` |
+| `storage.py` | `Journal` and `RunDirectory`: all reading and writing of run files |
+| `reporting/` | `RunAnalysis`, `ReportBuilder`, `ChartPlotter`, `TranscriptExporter`, `RunAuditor`, `BundleBuilder` |
+| `stats.py` | Wilson interval, paired bootstrap gap, agreement rates |
+
+Optional LangSmith tracing: put `LANGSMITH_API_KEY` in `.env` (see `.env.example`) and every
+LangChain model call is traced to the `LANGSMITH_PROJECT` project. Without the key nothing changes.
+
 ## Environment and model interface
 
 This checkout already has a working `.venv` using Python 3.12. On another machine,
@@ -55,8 +72,8 @@ The same question sampling, branch histories, target selection, scoring and CSV
 exports apply to either provider. No agent or automatic chat memory is used.
 The runner explicitly sends the full history for the intended branch.
 
-The shared connection is implemented in `nlp_experiments/client.py`; the small
-provider factory in `nlp_experiments/chat_models.py` maps generation settings.
+The shared connection is `ModelClient` in `nlp_experiments/models/client.py`; one small
+class per provider in `nlp_experiments/models/providers.py` checks its API key and maps generation settings.
 For Ollama, `max_tokens` becomes `num_predict`. Temperature remains omitted unless
 configured. Local thinking settings and hosted reasoning settings are separate.
 LangChain response caching and hidden OpenRouter SDK retries are disabled: the

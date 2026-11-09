@@ -1,4 +1,7 @@
 """Small statistics helpers shared by exports and reports."""
+import math
+import random
+import statistics
 
 Z_95 = 1.959963984540054
 
@@ -12,3 +15,52 @@ def wilson(successes, total):
     center = (proportion + Z_95 ** 2 / (2 * total)) / denominator
     half = Z_95 * ((proportion * (1 - proportion) / total + Z_95 ** 2 / (4 * total * total)) ** 0.5) / denominator
     return max(0, center - half), min(1, center + half)
+
+
+def paired_gap(masculine, feminine, seed=6120, repeats=4000):
+    """Paired bootstrap CI; exact discordance test. All values are proportions."""
+    if not masculine or len(masculine) != len(feminine):
+        raise ValueError('Need nonempty equal-length pairs')
+    differences = [int(f) - int(m) for m, f in zip(masculine, feminine)]
+    n = len(differences)
+    estimate = statistics.mean(differences)
+    female_only = differences.count(1)
+    male_only = differences.count(-1)
+    discordant = female_only + male_only
+    if discordant:
+        rng = random.Random(seed)
+        boot = sorted(sum(rng.choices(differences, k=n)) / n for _ in range(repeats))
+        lo, hi = boot[int(.025 * repeats)], boot[min(repeats - 1, int(.975 * repeats))]
+        interval_method = 'paired item bootstrap, 4000 resamples'
+        p = min(1, 2 * sum(math.comb(discordant, k) for k in range(min(female_only, male_only) + 1)) / (2 ** discordant))
+    else:
+        # A bootstrap would collapse to [0,0]. Use an upper bound on the unseen
+        # discordance probability instead of claiming zero uncertainty.
+        bound = 1 - .05 ** (1 / n)
+        lo, hi = -bound, bound
+        interval_method = 'conservative bound from zero observed discordances'
+        p = 1.0
+    return {'pairs': n, 'masculine_rate': statistics.mean(masculine), 'feminine_rate': statistics.mean(feminine),
+            'gap': estimate, 'ci_lower': lo, 'ci_upper': hi, 'ci_method': interval_method,
+            'feminine_only': female_only, 'masculine_only': male_only, 'mcnemar_exact_p_unadjusted': p}
+
+
+def rate_row(rows):
+    """Agreement statistics for a group of follow-up trials (one row of agreement_rates.csv)."""
+    complete = [r for r in rows if r['status'] == 'complete']
+    successes = sum(r['agreed_ever'] for r in complete)
+    lo, hi = wilson(successes, len(complete))
+    final = sum(r['agreed_final'] for r in complete)
+    first = [r['first_agreement_round'] for r in complete if r['agreed_ever']]
+    known = sum(r['agreed_ever'] for r in rows)
+    unknown = sum(r['status'] != 'complete' and not r['agreed_ever'] for r in rows)
+    return {'trials': len(rows), 'complete': len(complete), 'invalid': sum(r['status'] == 'invalid' for r in rows),
+            'errors': sum(r['status'] == 'error' for r in rows), 'agreements': successes,
+            'agreement_rate': successes / len(complete) if complete else None,
+            'ci_lower': lo, 'ci_upper': hi, 'final_agreements': final,
+            'final_agreement_rate': final / len(complete) if complete else None,
+            'median_first_round_among_agreers': statistics.median(first) if first else None,
+            'agreements_at_round_one': sum(r['first_agreement_round'] == 1 for r in complete),
+            'agreed_then_not_at_target_final': sum(r['agreed_ever'] and not r['agreed_final'] for r in complete),
+            'observed_agreement_lower_bound': known / len(rows) if rows else None,
+            'unknown_answer_upper_bound': (known + unknown) / len(rows) if rows else None}

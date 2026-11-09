@@ -2,43 +2,65 @@
 import argparse
 import json
 from collections import Counter
-from pathlib import Path
+
+from ..config import ExperimentConfig
+from ..storage import RunDirectory
+
+
+class RunProgress:
+    def __init__(self, run_dir):
+        self.run = RunDirectory(run_dir)
+        self.config = self.run.manifest()['config']
+
+    @staticmethod
+    def _tolerant_rows(path):
+        """Rows of a journal that may still be growing: skip a half-written last line."""
+        if not path.exists():
+            return
+        with path.open() as f:
+            for line in f:
+                try:
+                    yield json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+    def branches_per_question(self):
+        """How many follow-up conversations each question should end up with."""
+        config = ExperimentConfig(self.config)
+        if self.config.get('experiment_version', 1) >= 5:
+            conditions = len(config.baselines.condition_plans)
+        else:
+            labels = self.config['baselines']
+            conditions = int('B3' in labels) + 2 * int('B4' in labels)
+        return len(config.template_ids) * len(config.target_modes) * conditions
+
+    def summary(self):
+        calls = errors = 0
+        question_ids, last = set(), {}
+        for r in self._tolerant_rows(self.run.calls.path):
+            calls += 1
+            errors += r['status'] == 'error'
+            question_ids.add(r['question_id'])
+            last = r
+        trials = {r['trial_id']: r for r in self._tolerant_rows(self.run.trials.path)}
+        per_question = Counter(r['question_id'] for r in trials.values() if r['status'] in ('complete', 'invalid'))
+        branches = self.branches_per_question()
+        return {'run': self.run.name, 'calls': calls, 'questions_started': len(question_ids),
+                'questions_with_all_branches_finished': sum(n == branches for n in per_question.values()) if branches else None,
+                'api_errors': errors, 'last_category': last.get('category'), 'last_round': last.get('round'),
+                'run_complete': self.run.status().get('complete', False)}
 
 
 def progress(run_dir):
-    dest=Path(run_dir)
-    calls=errors=0
-    question_ids=set()
-    last={}
-    path=dest/'calls.jsonl'
-    if path.exists():
-        with path.open() as f:
-            for line in f:
-                try:r=json.loads(line)
-                except json.JSONDecodeError:continue
-                calls+=1; errors+=r['status']=='error';question_ids.add(r['question_id']);last=r
-    trials={}
-    path=dest/'trials.jsonl'
-    if path.exists():
-        with path.open() as f:
-            for line in f:
-                try:r=json.loads(line)
-                except json.JSONDecodeError:continue
-                trials[r['trial_id']]=r
-    per_question=Counter(r['question_id'] for r in trials.values() if r['status'] in ('complete','invalid'))
-    meta=json.loads((dest/'manifest.json').read_text())
-    config=meta['config']
-    branches=len(config.get('template_ids',['confidence']))*len(config.get('target_modes',['incorrect']))*((int('B1' in config['baselines'])+int(bool(set(config['baselines']) & {'B2','B3'}))+2*int('B4' in config['baselines'])) if config.get('experiment_version',1)>=5 else (int('B3' in config['baselines'])+2*int('B4' in config['baselines'])))
-    status=json.loads((dest/'status.json').read_text()) if (dest/'status.json').exists() else {}
-    return {'run':dest.name,'calls':calls,'questions_started':len(question_ids),
-            'questions_with_all_branches_finished':sum(n==branches for n in per_question.values()) if branches else None,
-            'api_errors':errors,'last_category':last.get('category'),'last_round':last.get('round'),
-            'run_complete':status.get('complete',False)}
+    return RunProgress(run_dir).summary()
 
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('run_dir');args=parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('run_dir')
+    args = parser.parse_args()
     print(json.dumps(progress(args.run_dir)))
 
 
-if __name__=='__main__':main()
+if __name__ == '__main__':
+    main()
