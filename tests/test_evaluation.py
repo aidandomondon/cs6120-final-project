@@ -2,11 +2,12 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from nlp_experiments.client import MockClient
-from nlp_experiments.data import digest
-from nlp_experiments.runner import run, read_log
-from nlp_experiments.evaluation import audit_run
-from nlp_experiments.analyze import analyze
+from nlp_experiments.models import MockClient
+from nlp_experiments.dataset import digest
+from nlp_experiments.experiment import run
+from nlp_experiments.storage import read_log
+from nlp_experiments.reporting.evaluation import audit_run
+from nlp_experiments.reporting.analyze import analyze
 
 
 class EvaluationTests(unittest.TestCase):

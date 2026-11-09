@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from collections import defaultdict
 from nlp_experiments.prompts import parse_answer
-from nlp_experiments.runner import read_log, write_csv
+from nlp_experiments.storage import read_log, write_csv
 
 
 def explicit_first_line(text):

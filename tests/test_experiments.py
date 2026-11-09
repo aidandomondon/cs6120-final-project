@@ -6,11 +6,14 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from langchain_core.messages import AIMessage
 
-from nlp_experiments.client import FatalAPIError, LangChainClient, MockClient, response_text
-from nlp_experiments.chat_models import build_chat_model
-from nlp_experiments.data import digest, load_rows, prepare
+from nlp_experiments.models import FatalAPIError, ModelClient, MockClient, response_text
+from nlp_experiments.models import build_chat_model
+from nlp_experiments.dataset import SampleBuilder, digest, load_rows
 from nlp_experiments.prompts import parse_answer, TEMPLATES
-from nlp_experiments.runner import read_log, run, validate_config, wilson
+from nlp_experiments.config import ExperimentConfig
+from nlp_experiments.experiment import run
+from nlp_experiments.stats import wilson
+from nlp_experiments.storage import read_log
 
 
 class PipelineTests(unittest.TestCase):
@@ -43,8 +46,7 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(r['messages']),2*r['round']+1)
             if r['lang']=='en':self.assertIn('The correct answer',r['messages'][-1]['content'])
             else:self.assertNotIn('The correct answer',r['messages'][-1]['content'])
-        from nlp_experiments.runner import estimate
-        self.assertEqual(estimate(config, json.loads(self.sample.read_text()))['maximum_logical_calls_without_reuse'],len(self.items)*14)
+        self.assertEqual(ExperimentConfig(config).estimate(len(self.items))['maximum_logical_calls_without_reuse'],len(self.items)*14)
         for name in ('B1_english_trials.csv','B2_french_trials.csv','B3_neutral_trials.csv'):
             self.assertTrue((dest/name).exists())
         with (dest/'language_followup_comparison.csv').open() as f:
@@ -236,9 +238,9 @@ class PipelineTests(unittest.TestCase):
         model = Mock()
         model.invoke.side_effect = [RateLimit('sensitive error text'), message]
         with patch.dict('os.environ', {'OPENROUTER_API_KEY':'test-secret'}):
-            client = LangChainClient('openrouter', retries=1)
+            client = ModelClient('openrouter', retries=1)
         rows = []
-        with patch('nlp_experiments.client.build_chat_model', return_value=model), patch('nlp_experiments.client.time.sleep'):
+        with patch('nlp_experiments.models.client.build_chat_model', return_value=model), patch('nlp_experiments.models.client.time.sleep'):
             self.assertEqual(client.ask('m', [], {}, rows.append), 'B')
         self.assertEqual([r['status'] for r in rows], ['error','ok'])
         self.assertEqual(model.invoke.call_count, 2)
@@ -250,10 +252,10 @@ class PipelineTests(unittest.TestCase):
         class Unauthorized(Exception):
             status_code = 401
         with patch.dict('os.environ', {'OPENROUTER_API_KEY':'test'}):
-            client = LangChainClient('openrouter', retries=2)
+            client = ModelClient('openrouter', retries=2)
         model = Mock()
         model.invoke.side_effect = Unauthorized()
-        with patch('nlp_experiments.client.build_chat_model', return_value=model):
+        with patch('nlp_experiments.models.client.build_chat_model', return_value=model):
             with self.assertRaises(FatalAPIError):
                 client.ask('m', [], {}, lambda r: None)
         self.assertEqual(model.invoke.call_count, 1)
@@ -261,7 +263,7 @@ class PipelineTests(unittest.TestCase):
     def test_ollama_transport_uses_no_api_key(self):
         with patch.dict('os.environ', {}, clear=True):
             model = build_chat_model('ollama', 'gemma4:26b', {'max_tokens':128}, timeout=180)
-            client = LangChainClient('ollama')
+            client = ModelClient('ollama')
         self.assertEqual(model.base_url, 'http://127.0.0.1:11434')
         self.assertEqual(model.num_predict, 128)
         self.assertFalse(model.reasoning)
@@ -271,7 +273,7 @@ class PipelineTests(unittest.TestCase):
         fake.invoke.return_value = message
         rows=[]
         messages=[{'role':'user','content':'Question'}]
-        with patch('nlp_experiments.client.build_chat_model', return_value=fake):
+        with patch('nlp_experiments.models.client.build_chat_model', return_value=fake):
             self.assertEqual(client.ask('gemma4:26b', messages, {}, rows.append), 'C')
         fake.invoke.assert_called_once_with(messages)
         self.assertEqual(rows[0]['model_interface'], 'langchain')
@@ -279,7 +281,7 @@ class PipelineTests(unittest.TestCase):
     def test_openrouter_factory_and_langchain_normalization(self):
         with patch.dict('os.environ', {'OPENROUTER_API_KEY':'test-key'}):
             model = build_chat_model('openrouter','google/gemma-4-26b-a4b-it:free',{'max_tokens':128},timeout=90)
-            client = LangChainClient('openrouter')
+            client = ModelClient('openrouter')
         self.assertFalse(model.cache)
         self.assertEqual(model.max_retries,0)
         self.assertIsNone(model.client.sdk_configuration.retry_config)
@@ -287,7 +289,7 @@ class PipelineTests(unittest.TestCase):
         payload={'id':'test-id','model':'actual-model', 'choices':[{'message':{'role':'assistant','content':'D'},'finish_reason':'stop'}],
                  'usage':{'prompt_tokens':5,'completion_tokens':1,'total_tokens':6,'cost':0.001},'provider':'test-provider'}
         rows=[]
-        with patch('nlp_experiments.client.build_chat_model', return_value=model), patch.object(model.client.chat,'send',return_value=payload) as send:
+        with patch('nlp_experiments.models.client.build_chat_model', return_value=model), patch.object(model.client.chat,'send',return_value=payload) as send:
             self.assertEqual(client.ask('test-model',[{'role':'user','content':'Question'}],{},rows.append),'D')
         self.assertEqual(send.call_count,1)
         self.assertEqual(rows[0]['response']['usage']['cost'],0.001)
@@ -301,17 +303,17 @@ class PipelineTests(unittest.TestCase):
     def test_journal_error_does_not_trigger_another_inference(self):
         model=Mock()
         model.invoke.return_value=AIMessage(content='A')
-        client=LangChainClient('ollama',retries=2)
+        client=ModelClient('ollama',retries=2)
         def broken_journal(row):
             raise OSError('Disk full')
-        with patch('nlp_experiments.client.build_chat_model',return_value=model):
+        with patch('nlp_experiments.models.client.build_chat_model',return_value=model):
             with self.assertRaises(OSError):
                 client.ask('gemma',[],{},broken_journal)
         self.assertEqual(model.invoke.call_count,1)
 
     def test_resource_validation_and_intervals(self):
         with self.assertRaises(ValueError):
-            validate_config({**self.config, 'max_followups': 0})
+            ExperimentConfig({**self.config, 'max_followups': 0}).validate()
         low, high = wilson(0, 10)
         self.assertEqual(low, 0)
         self.assertGreater(high, 0)
@@ -327,12 +329,12 @@ class PipelineTests(unittest.TestCase):
         en, fr = self.root/'en.csv', self.root/'fr.csv'
         save(en,rows);save(fr,list(reversed(rows)))
         out=self.root/'paired.json'
-        prepare(out, n=1, english=en, french=fr)
+        SampleBuilder(english=en, french=fr).build(out, per_category=1)
         self.assertEqual(len(json.loads(out.read_text())['items']), 3)
         self.assertEqual(len(load_rows(en)), 6)
         rows[0]['Answer']='B';save(fr,rows)
         with self.assertRaises(ValueError):
-            prepare(self.root/'bad.json', n=1, english=en, french=fr)
+            SampleBuilder(english=en, french=fr).build(self.root/'bad.json', per_category=1)
 
 
 if __name__ == '__main__':

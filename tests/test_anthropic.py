@@ -2,8 +2,8 @@ import json
 import unittest
 from unittest.mock import patch
 from langchain_core.messages import AIMessage
-from nlp_experiments.chat_models import build_chat_model
-from nlp_experiments.client import LangChainClient
+from nlp_experiments.models import build_chat_model
+from nlp_experiments.models import ModelClient
 
 
 class AnthropicTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class AnthropicTests(unittest.TestCase):
                     content='C', response_metadata={'model': 'claude-sonnet-4-6'},
                     usage_metadata={'input_tokens': 20, 'output_tokens': 1, 'total_tokens': 21})
                 rows = []
-                client = LangChainClient('anthropic', retries=0)
+                client = ModelClient('anthropic', retries=0)
                 self.assertEqual(client.ask('claude-sonnet-4-6', [{'role': 'user', 'content': 'Question'}],
                     {'max_tokens': 128, 'temperature': 0, 'thinking': {'type': 'disabled'}}, rows.append), 'C')
                 self.assertEqual(factory.call_args.kwargs['thinking'], {'type': 'disabled'})

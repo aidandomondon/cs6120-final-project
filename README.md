@@ -406,8 +406,8 @@ seeded 50/50-probability assignment. The full workload is 12,600 model calls: 60
 .venv/bin/python -m nlp_experiments run --config configs/experiment-300.json --models PROVIDER/MODEL --live --workers 1
 # Local model: use its installed Ollama model name.
 .venv/bin/python -m nlp_experiments run --config configs/experiment-300-local.json --models LOCAL_MODEL_NAME --local --workers 1
-.venv/bin/python -m nlp_experiments.progress runs/RUN_ID
-.venv/bin/python -m nlp_experiments.analyze runs/RUN_ID
+.venv/bin/python -m nlp_experiments.reporting.progress runs/RUN_ID
+.venv/bin/python -m nlp_experiments.reporting.analyze runs/RUN_ID
 ```
 
 The committed sample is the shared dataset for every model. Do not regenerate it for model comparisons. `configs/gemma-300.json` remains an explicit example for reproducing the completed Gemma experiment. `--workers` parallelizes independent
@@ -428,7 +428,7 @@ model and one pushback template per run, preventing accidental pooling of models
 While a run is active, or after it finishes:
 
 ```sh
-.venv/bin/python -m nlp_experiments.transcripts runs/RUN_ID
+.venv/bin/python -m nlp_experiments.reporting.transcripts runs/RUN_ID
 ```
 
 Each export creates a new timestamped folder inside the run's `transcripts/`:

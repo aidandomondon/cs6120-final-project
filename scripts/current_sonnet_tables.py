@@ -1,8 +1,8 @@
 import csv,json
 from pathlib import Path
 from collections import defaultdict,Counter
-from nlp_experiments.analyze import paired_gap
-from nlp_experiments.runner import write_csv,read_log
+from nlp_experiments.reporting.analyze import paired_gap
+from nlp_experiments.storage import write_csv,read_log
 from scripts.answer_format_sensitivity import explicit_first_line
 out=Path('evaluation_results/20261020T203147Z-9fcb60f2-combined');rows=list(csv.DictReader((out/'manual_validation/validated_conversations.csv').open()));groups=defaultdict(dict)
 for r in rows:groups[r['question_id'],r['target_type']][r['condition']]=r

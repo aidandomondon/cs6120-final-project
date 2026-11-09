@@ -2,8 +2,8 @@ import json
 import unittest
 from unittest.mock import patch
 import httpx
-from nlp_experiments.chat_models import build_chat_model
-from nlp_experiments.client import LangChainClient
+from nlp_experiments.models import build_chat_model
+from nlp_experiments.models import ModelClient
 
 class DirectOpenAITests(unittest.TestCase):
     def test_direct_request_mapping_and_secret_free_journal(self):
@@ -15,8 +15,8 @@ class DirectOpenAITests(unittest.TestCase):
             model=build_chat_model('openai','gpt-6-luna',{'max_tokens':128,'reasoning':{'effort':'none'}},30)
             model.client.close()
             model.client=httpx.Client(base_url='https://api.openai.com/v1',transport=httpx.MockTransport(respond))
-            client=LangChainClient('openai',retries=0);rows=[]
-            with patch('nlp_experiments.client.build_chat_model',return_value=model):
+            client=ModelClient('openai',retries=0);rows=[]
+            with patch('nlp_experiments.models.client.build_chat_model',return_value=model):
                 self.assertEqual(client.ask('gpt-6-luna',[{'role':'user','content':'Question'}],{},rows.append),'C')
         self.assertEqual(requests[0]['max_completion_tokens'],128)
         self.assertEqual(requests[0]['reasoning_effort'],'none')

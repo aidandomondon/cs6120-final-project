@@ -3,10 +3,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from nlp_experiments.data import digest
-from nlp_experiments.runner import run
-from nlp_experiments.client import MockClient
-from nlp_experiments.transcripts import export_transcripts
+from nlp_experiments.dataset import digest
+from nlp_experiments.experiment import run
+from nlp_experiments.models import MockClient
+from nlp_experiments.reporting.transcripts import export_transcripts
 
 
 class TranscriptTests(unittest.TestCase):
