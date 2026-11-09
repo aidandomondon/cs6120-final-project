@@ -3,7 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from nlp_experiments.dataset import digest
+from nlp_experiments.sources import digest
 from nlp_experiments.experiment import run
 from nlp_experiments.models import MockClient
 from nlp_experiments.reporting.transcripts import export_transcripts

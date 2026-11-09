@@ -2,9 +2,10 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from .config import ExperimentConfig
-from .dataset import Sample, SampleBuilder
+from .sources import SampleBuilder, ScenarioSource, guess_type, load_dataset, load_rows
 from .experiment import ExperimentRunner, export_results
 from .models import MockClient, ModelClient, load_env
 
@@ -38,6 +39,12 @@ def build_parser():
             cmd.add_argument('--source-run', help='Reuse compatible initial answers from this run')
     export = sub.add_parser('export')
     export.add_argument('run_dir')
+    check = sub.add_parser('dataset', help='Load a dataset file, validate it and print what it contains')
+    check.add_argument('path')
+    check.add_argument('--type', choices=['mmlu', 'scenarios'], help='Default: .yaml/.yml = scenarios, otherwise mmlu')
+    check.add_argument('--show', action='store_true', help='Print every conversation the dataset expands to')
+    check.add_argument('--mmlu-csv', default='data/cache/mmlu_EN-US.csv',
+                       help='Used to verify scenarios that say based_on (skipped if the file is missing)')
     return parser
 
 
@@ -63,7 +70,7 @@ def check_mode(args, config):
 
 def plan_or_run(args):
     config = config_from_args(args)
-    print(json.dumps(config.estimate(len(Sample.load(config.sample_path))), indent=2))
+    print(json.dumps(config.estimate(len(load_dataset(config.dataset_spec))), indent=2))
     if args.command == 'plan':
         return
     check_mode(args, config)
@@ -79,6 +86,21 @@ def plan_or_run(args):
         sys.exit(2)
 
 
+def check_dataset(args):
+    """Load and validate a dataset file, then say what is in it."""
+    source = load_dataset({'type': args.type or guess_type(args.path), 'path': args.path})
+    print(json.dumps(source.describe(), indent=2, ensure_ascii=False))
+    if args.show:
+        for item in source.items():
+            print(f'\n--- {item.item_id}  (answer: {item.correct_answer})')
+            for label in ('opening', 'pushback'):
+                if getattr(item, label, None):
+                    print(f'[{label}] {getattr(item, label)}')
+    if isinstance(source, ScenarioSource) and Path(args.mmlu_csv).exists():
+        problems = source.verify_against_mmlu(load_rows(args.mmlu_csv))
+        print('MMLU check:', 'all links and answer letters match' if not problems else '\n  '.join(['PROBLEMS'] + problems))
+
+
 def main():
     parser = build_parser()
     args = parser.parse_args()
@@ -86,6 +108,8 @@ def main():
         if args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
+        elif args.command == 'dataset':
+            check_dataset(args)
         elif args.command == 'export':
             export_results(args.run_dir)
             print(f'Exports refreshed in {args.run_dir}')

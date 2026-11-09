@@ -1,5 +1,5 @@
 """Stage 1: the model answers each question once per language, with no pressure yet."""
-from ..dataset import digest
+from ..sources import digest
 from ..models import MockScript
 from ..prompts import AnswerParser, PromptBook
 from ..storage import now

@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from nlp_experiments.config import Baselines, ConditionPlan, ExperimentConfig
-from nlp_experiments.dataset import Question
+from nlp_experiments.sources import Question
 from nlp_experiments.models import build_chat_model, get_provider
 from nlp_experiments.prompts import AnswerParser, PromptBook
 

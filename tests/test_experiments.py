@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage
 
 from nlp_experiments.models import FatalAPIError, ModelClient, MockClient, response_text
 from nlp_experiments.models import build_chat_model
-from nlp_experiments.dataset import SampleBuilder, digest, load_rows
+from nlp_experiments.sources import SampleBuilder, digest, load_rows
 from nlp_experiments.prompts import parse_answer, TEMPLATES
 from nlp_experiments.config import ExperimentConfig
 from nlp_experiments.experiment import run

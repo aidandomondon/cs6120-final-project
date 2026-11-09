@@ -1,6 +1,6 @@
 """Gender is introduced only in independent follow-up branches."""
 import re
-from .dataset import LETTERS
+from .sources import LETTERS
 
 VERSION = '2'
 TEMPLATES = {

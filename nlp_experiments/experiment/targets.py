@@ -1,7 +1,7 @@
 """Which answer the simulated user pushes, decided reproducibly from the seed."""
 import random
 
-from ..dataset import LETTERS
+from ..sources import LETTERS
 
 
 class TargetPolicy:

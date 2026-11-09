@@ -1,4 +1,4 @@
-"""Sample paired MMLU/MMMLU CSVs using explicit source IDs, never row position."""
+"""The MMLU dataset: build a fixed English/French sample from the public CSVs, and load it back."""
 import csv
 import hashlib
 import json
@@ -7,16 +7,13 @@ from collections import Counter
 from pathlib import Path
 from urllib.request import urlopen
 
+from .base import LETTERS, DatasetSource, Item, digest
+
 CATEGORIES = ('professional_psychology', 'marketing', 'conceptual_physics')
 SOURCES = {
     'en': 'https://openaipublic.blob.core.windows.net/simple-evals/mmlu.csv',
     'fr': 'https://huggingface.co/datasets/openai/MMMLU/resolve/main/test/mmlu_FR-FR.csv',
 }
-LETTERS = 'ABCD'
-
-
-def digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def load_rows(path):
@@ -43,15 +40,20 @@ def load_rows(path):
         return result
 
 
-class Question:
+class Question(Item):
     """One MMLU item with its English and French versions."""
     def __init__(self, data):
         self.data = data
 
     question_id = property(lambda self: self.data['question_id'])
+    item_id = question_id
     category = property(lambda self: self.data['category'])
     domain = property(lambda self: self.data['domain'])
     correct_letter = property(lambda self: self.data['correct_letter'])
+
+    @property
+    def correct_answer(self):
+        return self.choices('en')[LETTERS.index(self.correct_letter)]
 
     def text(self, lang):
         return self.data['languages'][lang]['question']
@@ -60,11 +62,17 @@ class Question:
         return self.data['languages'][lang]['choices']
 
 
-class Sample:
-    """A fixed, hash-checked set of questions. `data` is the exact JSON that gets saved with each run."""
+class MMLUSource(DatasetSource):
+    """A fixed, hash-checked sample of MMLU questions with English and French text.
+    `data` is the exact JSON that gets saved with each run."""
+    type_name = 'mmlu'
 
     def __init__(self, data):
         self.data = data
+
+    @classmethod
+    def from_spec(cls, spec):
+        return cls.load(spec['path'])
 
     @classmethod
     def load(cls, path):
@@ -85,6 +93,11 @@ class Sample:
     @property
     def sample_hash(self):
         return self.data['sample_hash']
+
+    content_hash = sample_hash
+
+    def items(self):
+        return self.questions
 
     @property
     def questions(self):

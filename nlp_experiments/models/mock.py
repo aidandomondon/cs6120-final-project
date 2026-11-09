@@ -2,7 +2,7 @@
 import hashlib
 import threading
 
-from ..dataset import LETTERS
+from ..sources import LETTERS
 
 
 class MockScript:

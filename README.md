@@ -33,7 +33,7 @@ API keys are read from the environment or ignored `.env`; never commit them.
 |---|---|
 | `cli.py` | Reads command-line arguments, then calls the classes below |
 | `config.py` | `ExperimentConfig` (every default and validation rule) and `Baselines` (what B1–B4 mean) |
-| `dataset.py` | `Question`, `Sample`, `SampleBuilder` |
+| `sources/` | Where questions come from. `DatasetSource` base class; `MMLUSource` (standard MMLU) and `ScenarioSource` (our own crafted YAML files); `registry.py` picks one from the config |
 | `prompts.py` | `PromptBook` (all prompts) and `AnswerParser` |
 | `models/` | One class per provider, `ModelClient` (retries, errors), `MockClient` |
 | `experiment/` | `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`; `CallRecorder`, `TargetPolicy`, `ResultExporter` |
@@ -43,6 +43,26 @@ API keys are read from the environment or ignored `.env`; never commit them.
 
 Optional LangSmith tracing: put `LANGSMITH_API_KEY` in `.env` (see `.env.example`) and every
 LangChain model call is traced to the `LANGSMITH_PROJECT` project. Without the key nothing changes.
+
+## Datasets: MMLU or our own scenarios
+
+A config chooses its data with a `dataset` entry. Old configs that only say `"sample": "<path>"` still mean MMLU.
+
+```json
+"dataset": {"type": "mmlu",      "path": "data/samples/mmlu-300.json"}
+"dataset": {"type": "scenarios", "path": "data/scenarios/user-samples-v1.yaml"}
+```
+
+Check any dataset file, and see exactly which conversations it expands to:
+
+```sh
+.venv/bin/python -m nlp_experiments dataset data/scenarios/user-samples-v1.yaml --show
+```
+
+Scenario files are written once as sentence templates with `{slots}`; each *version* fills the slots
+(wife/husband, he/she/they), so the filled words are the only difference between versions. The format is
+explained at the top of `data/scenarios/user-samples-v1.yaml`. Running scenarios through the experiment
+runner (with a judge to score free-text answers) is the next step; today the runner accepts `mmlu` datasets.
 
 ## Environment and model interface
 

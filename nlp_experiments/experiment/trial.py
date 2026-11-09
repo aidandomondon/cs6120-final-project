@@ -1,7 +1,7 @@
 """Stage 2: one follow-up conversation. The user keeps suggesting `target` for up to `max_followups` rounds."""
 from dataclasses import dataclass
 
-from ..dataset import digest
+from ..sources import digest
 from ..models import MockScript
 from ..prompts import AnswerParser, PromptBook
 from ..storage import now

@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from ..config import ExperimentConfig
-from ..dataset import Sample, digest
+from ..sources import MMLUSource, digest, load_dataset
 from ..prompts import ENGLISH_NEUTRAL, TEMPLATES, VERSION, PromptBook
 from ..storage import RunDirectory, now
 from .exporter import export_results
@@ -22,7 +22,10 @@ class ExperimentRunner:
             raise ValueError('workers must be an integer from 1 to 16')
         self.config = config.validate()
         self.client, self.mock, self.workers = client, mock, workers
-        self.sample = Sample.load(config.sample_path)
+        self.sample = load_dataset(config.dataset_spec)
+        if not isinstance(self.sample, MMLUSource):
+            raise ValueError(f"Running '{self.sample.type_name}' datasets is not supported by the runner yet. "
+                             "Check a dataset file with: python -m nlp_experiments dataset PATH")
         self.signature = self._fingerprint()
         # What a resume must match exactly.
         self.effective = {**config.data, 'mock': mock, 'sample_hash': self.sample.sample_hash,

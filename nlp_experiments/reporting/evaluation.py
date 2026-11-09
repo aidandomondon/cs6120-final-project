@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..config import ExperimentConfig
-from ..dataset import Question
+from ..sources import Question
 from ..prompts import PromptBook
 from ..storage import RunDirectory, write_csv
 from .analyze import analyze

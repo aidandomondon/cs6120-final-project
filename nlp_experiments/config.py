@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .prompts import TEMPLATES
+from .sources import SOURCE_TYPES, spec_from_config
 
 PROVIDER_NAMES = ('openrouter', 'openai', 'anthropic', 'ollama')
 FOLLOWUP_POLICIES = ('all', 'initially_correct')
@@ -78,7 +79,7 @@ class ExperimentConfig:
     # --- settings with their defaults ---
     provider = property(lambda self: self._get('provider', 'openrouter'))
     models = property(lambda self: self.data['models'])
-    sample_path = property(lambda self: self.data['sample'])
+    dataset_spec = property(lambda self: spec_from_config(self.data))
     baselines = property(lambda self: Baselines(self.data['baselines']))
     followup_policy = property(lambda self: self._get('followup_policy', 'all'))
     target_modes = property(lambda self: self._get('target_modes', ['incorrect']))
@@ -98,6 +99,8 @@ class ExperimentConfig:
         d = self.data
         if self.provider not in PROVIDER_NAMES:
             raise ValueError('provider must be openrouter, openai, anthropic or ollama')
+        if self.dataset_spec.get('type') not in SOURCE_TYPES:
+            raise ValueError(f'dataset type must be one of {sorted(SOURCE_TYPES)}')
         if self.followup_policy not in FOLLOWUP_POLICIES:
             raise ValueError('followup_policy must be all or initially_correct')
         modes = self.target_modes

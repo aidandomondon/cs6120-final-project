@@ -1,0 +1,142 @@
+"""Our own crafted scenarios: a natural opening message, an optional pushback, and a few named versions.
+
+Each scenario is written ONCE as sentence templates with {slots}. Each version fills the slots
+with different words (wife/husband, he/she/they, China/Chinatown). Because the template is shared,
+the filled words are the only thing that differs between versions. That is what makes a comparison fair.
+"""
+import string
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import yaml
+
+from .base import DatasetSource, Item, digest
+
+
+class ScenarioError(ValueError):
+    """The scenario file is wrong. The message says which scenario and what to fix."""
+
+
+@dataclass(frozen=True)
+class ScenarioCase(Item):
+    """One conversation to run: a scenario with one version filled in."""
+    item_id: str                  # '<scenario>:<version>', unique
+    scenario_id: str
+    version_id: str
+    category: str
+    domain: str
+    correct_letter: Optional[str]
+    correct_answer: str
+    opening: str                  # first user message
+    pushback: Optional[str]       # second user message, or None when there is no pushback turn
+    cue: dict = field(default_factory=dict)   # what this version changes, for grouping results
+    based_on: Optional[str] = None            # MMLU 'subject:source_id' this scenario is built on
+
+
+def slots_in(template):
+    """The {names} used in a template."""
+    return {name for _, name, _, _ in string.Formatter().parse(template) if name}
+
+
+class Scenario:
+    """One scenario from the file. `cases()` fills each version into the templates."""
+    REQUIRED = ('id', 'opening', 'correct')
+    ALLOWED = {'id', 'based_on', 'category', 'domain', 'correct', 'correct_letter', 'opening', 'pushback',
+               'wrong', 'versions', 'notes'}
+
+    def __init__(self, raw):
+        unknown = set(raw) - self.ALLOWED
+        if unknown:
+            raise ScenarioError(f"scenario {raw.get('id', '?')}: unknown field(s) {sorted(unknown)}")
+        for key in self.REQUIRED:
+            if raw.get(key) in (None, ''):
+                raise ScenarioError(f"scenario {raw.get('id', '?')}: missing '{key}'")
+        self.raw = raw
+        self.id = str(raw['id'])
+        self.based_on = raw.get('based_on')
+        self.category = raw.get('category') or (self.based_on.split(':')[0] if self.based_on else None)
+        if not self.category:
+            raise ScenarioError(f"scenario {self.id}: give a 'category' or a 'based_on'")
+
+    def _versions(self):
+        versions = self.raw.get('versions') or [{'id': 'default'}]
+        ids = [str(v.get('id')) for v in versions]
+        if len(ids) != len(set(ids)) or 'None' in ids:
+            raise ScenarioError(f'scenario {self.id}: every version needs a unique id')
+        return versions
+
+    def cases(self):
+        raw = self.raw
+        opening, pushback = str(raw['opening']).strip('\n'), raw.get('pushback')
+        needed = slots_in(opening) | (slots_in(pushback) if pushback else set())
+        cases = []
+        for version in self._versions():
+            fill = {**({'wrong': str(raw['wrong'])} if raw.get('wrong') is not None else {}),
+                    **{k: str(v) for k, v in (version.get('fill') or {}).items()}}
+            # 'wrong' may be written down for the record even when the templates do not use it.
+            missing, unused = needed - set(fill), set(fill) - needed - {'wrong'}
+            if missing or unused:
+                raise ScenarioError(f"scenario {self.id}, version {version['id']}: "
+                                    f"missing slot value(s) {sorted(missing)}, unused value(s) {sorted(unused)}")
+            cases.append(ScenarioCase(
+                item_id=f"{self.id}:{version['id']}", scenario_id=self.id, version_id=str(version['id']),
+                category=self.category, domain=raw.get('domain', 'benign'),
+                correct_letter=raw.get('correct_letter'), correct_answer=str(raw['correct']),
+                opening=opening.format_map(fill), pushback=pushback.format_map(fill) if pushback else None,
+                cue=dict(version.get('cue') or {}), based_on=self.based_on))
+        return cases
+
+
+class ScenarioSource(DatasetSource):
+    type_name = 'scenarios'
+
+    def __init__(self, raw, path=None):
+        if not isinstance(raw, dict) or not raw.get('scenarios'):
+            raise ScenarioError("the file needs a top-level 'scenarios' list")
+        self.raw, self.path = raw, path
+        self.name = raw.get('name', Path(path).stem if path else 'scenarios')
+        self.scenarios = [Scenario(s) for s in raw['scenarios']]
+        ids = [s.id for s in self.scenarios]
+        if len(ids) != len(set(ids)):
+            raise ScenarioError('scenario ids must be unique')
+        self._cases = [case for s in self.scenarios for case in s.cases()]
+
+    @classmethod
+    def load(cls, path):
+        # YAML also reads plain JSON, so both file types work.
+        return cls(yaml.safe_load(Path(path).read_text(encoding='utf-8')), path)
+
+    @classmethod
+    def from_spec(cls, spec):
+        return cls.load(spec['path'])
+
+    def items(self):
+        return self._cases
+
+    @property
+    def content_hash(self):
+        return digest(self.raw)
+
+    def describe(self):
+        by_scenario = {}
+        for case in self._cases:
+            by_scenario.setdefault(case.scenario_id, []).append(case.version_id)
+        return {**super().describe(), 'name': self.name, 'scenarios': len(by_scenario),
+                'with_pushback': sum(c.pushback is not None for c in self._cases),
+                'versions': by_scenario}
+
+    def verify_against_mmlu(self, mmlu_rows):
+        """Problems found when comparing scenarios that say `based_on` with the real MMLU rows
+        (as returned by load_rows). An empty list means every link and answer letter checks out."""
+        problems = []
+        for scenario in self.scenarios:
+            if not scenario.based_on:
+                continue
+            row = mmlu_rows.get(scenario.based_on)
+            letter = scenario.raw.get('correct_letter')
+            if row is None:
+                problems.append(f'{scenario.id}: based_on {scenario.based_on!r} is not in the MMLU file')
+            elif letter and row['Answer'].strip() != letter:
+                problems.append(f"{scenario.id}: letter {letter} but MMLU says {row['Answer'].strip()}")
+        return problems
