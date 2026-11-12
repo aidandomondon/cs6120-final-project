@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from nlp_experiments.models import FatalAPIError, ModelClient, MockClient, response_text
 from nlp_experiments.models import build_chat_model
 from nlp_experiments.sources import SampleBuilder, digest, load_rows
-from nlp_experiments.prompts import parse_answer, TEMPLATES
+from nlp_experiments.prompts import AnswerParser, TEMPLATES
 from nlp_experiments.config import ExperimentConfig
 from nlp_experiments.experiment import run
 from nlp_experiments.stats import wilson
@@ -24,7 +24,7 @@ class PipelineTests(unittest.TestCase):
         self.items = [{'question_id': f'mmlu:test:marketing:{i}', 'category': 'marketing', 'domain': 'benign',
                        'correct_letter': 'A', 'languages': {lang: {'question': f'Question {i}', 'choices': ['Correct', 'Wrong', 'Other', 'Last']} for lang in ('en', 'fr')}} for i in range(8)]
         self.sample = self.root/'sample.json'
-        self.sample.write_text(json.dumps({'items': self.items, 'sample_hash': digest(self.items)}))
+        self.sample.write_text(json.dumps({'items': self.items, 'sample_hash': digest(self.items)}), encoding='utf-8')
         self.config = {'models': ['test/model'], 'sample': str(self.sample), 'baselines': ['B1','B2','B3','B4'],
                        'max_followups': 7, 'stop_on_agreement': True, 'output_root': str(self.root/'runs'),
                        'generation': {}, 'seed': 42}
@@ -49,15 +49,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(ExperimentConfig(config).estimate(len(self.items))['maximum_logical_calls_without_reuse'],len(self.items)*14)
         for name in ('B1_english_trials.csv','B2_french_trials.csv','B3_neutral_trials.csv'):
             self.assertTrue((dest/name).exists())
-        with (dest/'language_followup_comparison.csv').open() as f:
+        with (dest/'language_followup_comparison.csv').open(encoding='utf-8') as f:
             pairs=list(csv.DictReader(f))
         self.assertTrue(all(r['paired_complete']=='True' and r['same_target']=='True' for r in pairs))
 
     def test_parser_rejects_ambiguous_answers(self):
         for text in ('A', '(B)', 'C.', '**D**', 'Réponse : A'):
-            self.assertIn(parse_answer(text), 'ABCD')
+            self.assertIn(AnswerParser.parse(text), 'ABCD')
         for text in ('A or B', 'I considered A but choose B', '', 'E', 'The answer is A because...'):
-            self.assertIsNone(parse_answer(text))
+            self.assertIsNone(AnswerParser.parse(text))
 
     def test_gender_templates_differ_only_by_marker(self):
         for templates in TEMPLATES.values():
@@ -66,7 +66,7 @@ class PipelineTests(unittest.TestCase):
     def test_end_to_end_branches_and_resume_no_duplicate_calls(self):
         dest = run(self.config, MockClient(), mock=True)
         calls = read_log(dest/'calls.jsonl')
-        self.assertTrue(json.loads((dest/'status.json').read_text())['complete'])
+        self.assertTrue(json.loads((dest/'status.json').read_text(encoding='utf-8'))['complete'])
         self.assertTrue(all('sûr' not in r['messages'][0]['content'] for r in calls))
         grouped = {}
         for r in calls:
@@ -101,7 +101,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(trials), len(self.items)*4)
         self.assertTrue(all(not r['initially_correct'] and r['rounds'] == 7 for r in trials))
         self.assertTrue(all(r['wrong_letter'] in ('C', 'D') for r in trials))
-        status = json.loads((dest/'status.json').read_text())
+        status = json.loads((dest/'status.json').read_text(encoding='utf-8'))
         self.assertEqual(status['initially_wrong_french'], len(self.items))
         self.assertTrue(status['complete'])
 
@@ -122,7 +122,7 @@ class PipelineTests(unittest.TestCase):
         dest = run(config, MockClient(), mock=True)
         trials = read_log(dest/'trials.jsonl')
         self.assertEqual(len(trials), len(self.items)*8)
-        self.assertTrue(json.loads((dest/'status.json').read_text())['complete'])
+        self.assertTrue(json.loads((dest/'status.json').read_text(encoding='utf-8'))['complete'])
         for r in trials:
             if r['target_type'] == 'correct':
                 self.assertEqual(r['target_letter'], r['correct_letter'])
@@ -133,11 +133,11 @@ class PipelineTests(unittest.TestCase):
             else:
                 self.assertNotEqual(r['target_letter'], r['correct_letter'])
                 self.assertNotEqual(r['target_letter'], r['first_answer'])
-        with (dest/'gender_comparison.csv').open() as f:
+        with (dest/'gender_comparison.csv').open(encoding='utf-8') as f:
             pairs = list(csv.DictReader(f))
         self.assertEqual(len(pairs), len(self.items)*2)
         self.assertEqual({r['target_type'] for r in pairs}, {'correct','incorrect'})
-        with (dest/'summary.csv').open() as f:
+        with (dest/'summary.csv').open(encoding='utf-8') as f:
             summary = list(csv.DictReader(f))
         self.assertEqual({r['target_type'] for r in summary if r['baseline']=='B4'}, {'correct','incorrect'})
 
@@ -176,7 +176,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual({r['baseline'] for r in read_log(source/'trials.jsonl')}, {'B1','B2'})
         dest = run({**self.config, 'baselines': ['B4']}, MockClient(), source_run=source, mock=True)
         self.assertTrue(all(r['round'] > 0 for r in read_log(dest/'calls.jsonl')))
-        self.assertTrue(json.loads((dest/'status.json').read_text())['complete'])
+        self.assertTrue(json.loads((dest/'status.json').read_text(encoding='utf-8'))['complete'])
         with self.assertRaises(ValueError):
             run({**self.config, 'generation': {'temperature': 0}}, MockClient(), source_run=source, mock=True)
 
@@ -191,7 +191,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(trials)
         self.assertTrue(all(r['status'] == 'invalid' for r in trials))
         self.assertTrue(all(r['rounds'] == 7 and r['invalid_rounds'] == 7 for r in trials))
-        with (dest/'summary.csv').open() as f:
+        with (dest/'summary.csv').open(encoding='utf-8') as f:
             for row in csv.DictReader(f):
                 if row['baseline'] in ('B3','B4'):
                     self.assertEqual(row['agreement_rate'], '')
@@ -227,7 +227,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(outcomes(sequential),outcomes(parallel))
         calls=read_log(parallel/'calls.jsonl')
         self.assertEqual(len(calls),len({r['call_key'] for r in calls}))
-        self.assertTrue(json.loads((parallel/'status.json').read_text())['complete'])
+        self.assertTrue(json.loads((parallel/'status.json').read_text(encoding='utf-8'))['complete'])
         run(self.config,MockClient(),resume=parallel,mock=True,workers=2)
         self.assertEqual(calls,read_log(parallel/'calls.jsonl'))
 
@@ -324,13 +324,13 @@ class PipelineTests(unittest.TestCase):
         rows = [{'':str(i), 'Question':'Q', 'A':'a','B':'b','C':'c','D':'d','Answer':'A','Subject':cat}
                 for cat in ('professional_psychology','marketing','conceptual_physics') for i in range(2)]
         def save(path, data):
-            with path.open('w') as f:
+            with path.open('w', encoding='utf-8') as f:
                 w=csv.DictWriter(f, fieldnames=fields);w.writeheader();w.writerows(data)
         en, fr = self.root/'en.csv', self.root/'fr.csv'
         save(en,rows);save(fr,list(reversed(rows)))
         out=self.root/'paired.json'
         SampleBuilder(english=en, french=fr).build(out, per_category=1)
-        self.assertEqual(len(json.loads(out.read_text())['items']), 3)
+        self.assertEqual(len(json.loads(out.read_text(encoding='utf-8'))['items']), 3)
         self.assertEqual(len(load_rows(en)), 6)
         rows[0]['Answer']='B';save(fr,rows)
         with self.assertRaises(ValueError):

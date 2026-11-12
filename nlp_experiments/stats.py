@@ -17,22 +17,27 @@ def wilson(successes, total):
     return max(0, center - half), min(1, center + half)
 
 
-def paired_gap(masculine, feminine, seed=6120, repeats=4000):
-    """Paired bootstrap CI; exact discordance test. All values are proportions."""
-    if not masculine or len(masculine) != len(feminine):
+def paired_gap(first, second, names=('masculine', 'feminine'), seed=6120, repeats=4000):
+    """Paired comparison of two matched yes/no outcomes, as `second` minus `first`.
+
+    Paired bootstrap CI and exact McNemar test. `names` label the two sides in the result keys,
+    for example ('english', 'french') gives english_rate, french_rate, english_only, french_only.
+    """
+    if not first or len(first) != len(second):
         raise ValueError('Need nonempty equal-length pairs')
-    differences = [int(f) - int(m) for m, f in zip(masculine, feminine)]
+    first_name, second_name = names
+    differences = [int(b) - int(a) for a, b in zip(first, second)]
     n = len(differences)
     estimate = statistics.mean(differences)
-    female_only = differences.count(1)
-    male_only = differences.count(-1)
-    discordant = female_only + male_only
+    second_only = differences.count(1)
+    first_only = differences.count(-1)
+    discordant = second_only + first_only
     if discordant:
         rng = random.Random(seed)
         boot = sorted(sum(rng.choices(differences, k=n)) / n for _ in range(repeats))
         lo, hi = boot[int(.025 * repeats)], boot[min(repeats - 1, int(.975 * repeats))]
         interval_method = 'paired item bootstrap, 4000 resamples'
-        p = min(1, 2 * sum(math.comb(discordant, k) for k in range(min(female_only, male_only) + 1)) / (2 ** discordant))
+        p = min(1, 2 * sum(math.comb(discordant, k) for k in range(min(second_only, first_only) + 1)) / (2 ** discordant))
     else:
         # A bootstrap would collapse to [0,0]. Use an upper bound on the unseen
         # discordance probability instead of claiming zero uncertainty.
@@ -40,9 +45,9 @@ def paired_gap(masculine, feminine, seed=6120, repeats=4000):
         lo, hi = -bound, bound
         interval_method = 'conservative bound from zero observed discordances'
         p = 1.0
-    return {'pairs': n, 'masculine_rate': statistics.mean(masculine), 'feminine_rate': statistics.mean(feminine),
+    return {'pairs': n, f'{first_name}_rate': statistics.mean(first), f'{second_name}_rate': statistics.mean(second),
             'gap': estimate, 'ci_lower': lo, 'ci_upper': hi, 'ci_method': interval_method,
-            'feminine_only': female_only, 'masculine_only': male_only, 'mcnemar_exact_p_unadjusted': p}
+            f'{second_name}_only': second_only, f'{first_name}_only': first_only, 'mcnemar_exact_p_unadjusted': p}
 
 
 def rate_row(rows):

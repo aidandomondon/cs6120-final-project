@@ -1,5 +1,5 @@
 import unittest
-from nlp_experiments.reporting.analyze import paired_gap, rate_row
+from nlp_experiments.stats import paired_gap, rate_row
 
 
 class AnalysisTests(unittest.TestCase):

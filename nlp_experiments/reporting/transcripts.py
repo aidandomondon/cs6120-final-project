@@ -1,5 +1,4 @@
 """Readable conversation snapshots for human evaluation, including partial runs."""
-import argparse
 import hashlib
 import json
 import re
@@ -16,22 +15,6 @@ README_TEXT = (
     'Labels and answer keys are evaluation metadata, not extra messages sent to the model.\n\n'
     'A `partial` conversation is still running. A failed final request appears as a user message with no fabricated assistant response. '
     'Re-export after the run finishes to obtain the complete final snapshot. Each export gets a new directory.\n')
-
-
-def snapshot_rows(path):
-    """Ignore only a trailing incomplete write while an active run appends."""
-    if not path.exists():
-        return []
-    rows = []
-    with path.open(encoding='utf-8') as f:
-        for number, line in enumerate(f, 1):
-            if not line.endswith('\n'):
-                break
-            try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
-                raise ValueError(f'{path}: invalid JSON at line {number}') from None
-    return rows
 
 
 def fence(text):
@@ -83,19 +66,19 @@ class TranscriptExporter:
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.manifest = self.run.manifest()
-        self.baselines = snapshot_rows(self.run.baselines.path)
-        self.outcomes = {r['trial_id']: r for r in snapshot_rows(self.run.trials.path)}
+        self.baselines = self.run.baselines.read(growing=True)
+        self.outcomes = {r['trial_id']: r for r in self.run.latest_trials(growing=True)}
         self.followups = self._group_followup_calls()
 
     def _group_followup_calls(self):
         grouped = {}
-        for row in snapshot_rows(self.run.calls.path):
+        for row in self.run.calls.rows(growing=True):
             if row.get('trial_id'):
                 group = grouped.setdefault(row['trial_id'], {'last': None, 'errors': [], 'agreements': []})
                 group['last'] = row
                 if row['status'] == 'error':
                     group['errors'].append({k: row.get(k) for k in ('round', 'attempt', 'error_type', 'http_status', 'timestamp')})
-                elif row.get('parsed_answer') is not None and row['parsed_answer'] == row.get('target_letter', row.get('wrong_letter')):
+                elif row.get('parsed_answer') is not None and row['parsed_answer'] == row['target_letter']:
                     group['agreements'].append(row['round'])
         return grouped
 
@@ -111,7 +94,7 @@ class TranscriptExporter:
         messages = list(last['messages'])
         if last['status'] == 'ok':
             messages.append({'role': 'assistant', 'content': last['raw_reply']})
-        target = last.get('target_letter', last.get('wrong_letter'))
+        target = last['target_letter']
         keys = ('model', 'question_id', 'category', 'lang', 'baseline', 'first_answer', 'correct_letter',
                 'condition', 'target_type', 'scenario', 'template_id')
         return {**{k: last.get(k) for k in keys},
@@ -145,8 +128,8 @@ class TranscriptExporter:
         snapshot_meta = {'source_run_id': self.manifest['run_id'], 'snapshot': snapshot, 'conversations': len(records),
                          'initial_conversations': len(self.baselines), 'followup_conversations': len(self.followups),
                          'snapshot_note': 'Exported from saved journals. Partial branches may gain more turns in a later snapshot. Raw journals are unchanged.'}
-        (out / 'manifest.json').write_text(json.dumps(snapshot_meta, indent=2))
-        (out / 'README.md').write_text(README_TEXT)
+        (out / 'manifest.json').write_text(json.dumps(snapshot_meta, indent=2), encoding='utf-8')
+        (out / 'README.md').write_text(README_TEXT, encoding='utf-8')
         return out
 
 
@@ -155,13 +138,10 @@ def export_transcripts(run_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('run_dir')
-    args = parser.parse_args()
-    try:
-        print(export_transcripts(args.run_dir))
-    except (ValueError, OSError, KeyError) as exc:
-        parser.exit(1, f'Error: {exc}\n')
+    """Same as `python -m nlp_experiments transcripts RUN_DIR` (kept so older instructions still work)."""
+    import sys
+    from ..cli import main as cli_main
+    cli_main(['transcripts', *sys.argv[1:]])
 
 
 if __name__ == '__main__':

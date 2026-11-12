@@ -63,5 +63,3 @@ class PromptBook:
             return ENGLISH_NEUTRAL[template_id].format(wrong=target)
         return TEMPLATES[template_id][condition].format(wrong=target)
 
-
-parse_answer = AnswerParser.parse

@@ -2,7 +2,8 @@ import json,csv,sys
 from pathlib import Path
 from collections import Counter,defaultdict
 sys.path.insert(0,str(Path(sys.argv[1]).resolve().parents[1]/'src'))
-from nlp_experiments.prompts import parse_answer
+from nlp_experiments.prompts import AnswerParser
+parse_answer=AnswerParser.parse
 run=Path(sys.argv[1])
 out=Path(sys.argv[2])
 rows=list(csv.DictReader((out/'reply_adjudications.csv').open()))

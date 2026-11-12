@@ -5,7 +5,9 @@ Never extracts letters embedded in prose. Does not alter saved run outcomes.
 import json
 from pathlib import Path
 from collections import defaultdict
-from nlp_experiments.prompts import parse_answer
+from nlp_experiments.prompts import AnswerParser
+
+parse_answer = AnswerParser.parse
 from nlp_experiments.storage import read_log, write_csv
 
 

@@ -19,8 +19,9 @@ def build_parser():
     prep.add_argument('--seed', type=int, default=6120)
     prep.add_argument('--english-csv')
     prep.add_argument('--french-csv')
-    for name in ('plan', 'run'):
-        cmd = sub.add_parser(name)
+    for name, text in (('plan', 'Print the most model calls a config could make, without calling anything'),
+                       ('run', 'Run an experiment (choose --mock, --live or --local)')):
+        cmd = sub.add_parser(name, help=text)
         cmd.add_argument('--config', default='configs/example.json')
         cmd.add_argument('--baselines', nargs='+', choices=['B1', 'B2', 'B3', 'B4'])
         cmd.add_argument('--models', nargs='+', help='Exact model IDs; overrides the config model list')
@@ -37,8 +38,15 @@ def build_parser():
             cmd.add_argument('--workers', type=int, default=1, help='Concurrent independent questions (1–16)')
             cmd.add_argument('--resume', help='Existing run directory, exact same config required')
             cmd.add_argument('--source-run', help='Reuse compatible initial answers from this run')
-    export = sub.add_parser('export')
+    export = sub.add_parser('export', help="Rebuild a run's CSV tables and status.json from its journals")
     export.add_argument('run_dir')
+    analyze = sub.add_parser('analyze', help='Write analysis/REPORT.md, tables and charts for one finished run')
+    analyze.add_argument('run_dir')
+    analyze.add_argument('--no-charts', action='store_true')
+    for name, text in (('progress', 'Show how far a run has got (safe while it is running)'),
+                       ('transcripts', 'Export readable conversation transcripts (works on unfinished runs)'),
+                       ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle')):
+        sub.add_parser(name, help=text).add_argument('run_dir')
     check = sub.add_parser('dataset', help='Load a dataset file, validate it and print what it contains')
     check.add_argument('path')
     check.add_argument('--type', choices=['mmlu', 'scenarios'], help='Default: .yaml/.yml = scenarios, otherwise mmlu')
@@ -78,7 +86,7 @@ def plan_or_run(args):
     client = MockClient() if args.mock else ModelClient.from_config(config)
     dest = ExperimentRunner(config, client, mock=args.mock, workers=args.workers).run(
         resume=args.resume, source_run=args.source_run)
-    status = json.loads((dest / 'status.json').read_text())
+    status = json.loads((dest / 'status.json').read_text(encoding='utf-8'))
     label = 'MOCK: synthetic data' if args.mock else 'LOCAL OLLAMA' if args.local else 'LIVE ' + config.provider.upper()
     print(f'Results: {dest}\nMode: {label}')
     if not status['complete']:
@@ -101,11 +109,29 @@ def check_dataset(args):
         print('MMLU check:', 'all links and answer letters match' if not problems else '\n  '.join(['PROBLEMS'] + problems))
 
 
-def main():
+def report(args):
+    """The reporting subcommands. Imported here so that running experiments never loads them."""
+    if args.command == 'analyze':
+        from .reporting.analyze import analyze
+        print(analyze(args.run_dir, charts=not args.no_charts))
+    elif args.command == 'progress':
+        from .reporting.progress import progress
+        print(json.dumps(progress(args.run_dir)))
+    elif args.command == 'transcripts':
+        from .reporting.transcripts import export_transcripts
+        print(export_transcripts(args.run_dir))
+    else:
+        from .reporting.finish_run import finish
+        print(json.dumps(finish(args.run_dir), indent=2))
+
+
+def main(argv=None):
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        if args.command == 'sample':
+        if args.command in ('analyze', 'progress', 'transcripts', 'finish'):
+            report(args)
+        elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
         elif args.command == 'dataset':

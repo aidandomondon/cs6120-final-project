@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..config import ExperimentConfig
-from ..sources import Question
+from ..sources import Question, spec_from_config
 from ..prompts import PromptBook
 from ..storage import RunDirectory, write_csv
 from .analyze import analyze
@@ -22,9 +22,7 @@ class RunAuditor:
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.dest = self.run.path
-        self.config = self.run.manifest()['config']
-        if self.config.get('experiment_version', 0) < 5:
-            raise ValueError('The complete language audit requires experiment version 5')
+        self.config = self.run.config()
         if not self.run.status().get('complete'):
             raise ValueError('Cannot finalize an incomplete run')
         baselines = ExperimentConfig(self.config).baselines
@@ -32,7 +30,7 @@ class RunAuditor:
         self.expected_languages = set(baselines.languages)
         self.items = self.run.sample()['items']
         self.starts = {(r['model'], r['question_id'], r['lang']): r for r in self.run.baselines.read()}
-        self.trials = {r['trial_id']: r for r in self.run.trials.read()}
+        self.trials = {r['trial_id']: r for r in self.run.latest_trials()}
         self.calls = {r['call_key']: r for r in self.run.calls.read() if r['status'] == 'ok'}
         self.followups = defaultdict(list)
         for r in self.calls.values():
@@ -105,7 +103,7 @@ class RunAuditor:
                   'initial_answers': len(self.starts), 'followup_conversations': len(self.trials),
                   'followup_replies': sum(len(v) for v in self.followups.values()), 'successful_calls': len(self.calls),
                   'shared_control': 'B3 is an export view of the B2 French neutral control; no extra trials.'}
-        (self.dest / 'audit.json').write_text(json.dumps(report, indent=2))
+        (self.dest / 'audit.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
         if mismatches:
             raise ValueError('Run audit failed: ' + '; '.join(mismatches[:5]))
         return report
@@ -125,7 +123,7 @@ class BundleBuilder:
         analyze(self.dest)
         self.transcripts = export_transcripts(self.dest)
         self.out = self.dest.parent.parent / 'evaluation_results' / self.dest.name
-        self.trials = list({r['trial_id']: r for r in self.run.trials.read()}.values())
+        self.trials = self.run.latest_trials()
         self.calls = {r['call_key']: r for r in self.run.calls.read() if r['status'] == 'ok' and r['round'] > 0}
 
     def build(self):
@@ -135,14 +133,14 @@ class BundleBuilder:
         table = self._outcome_table()
         summary = self._summary(table)
         write_csv(out / 'run_summary.csv', table)
-        (out / 'run_summary.json').write_text(json.dumps(summary, indent=2))
-        (out / 'START_HERE.md').write_text('\n'.join(self._start_here(table, summary)) + '\n')
+        (out / 'run_summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')
+        (out / 'START_HERE.md').write_text('\n'.join(self._start_here(table, summary)) + '\n', encoding='utf-8')
         shutil.copy2(self.dest / 'audit.json', out / 'audit.json')
-        (out / 'CONTENTS.md').write_text('# Contents\n\nStart with START_HERE.md. Detailed report and tables: reports/. Actual saved conversations: transcripts/. Raw logs and settings: raw_run/. Source snapshot: reproduction/.\n')
-        (out.parent / 'LATEST.md').write_text(f'# Latest completed run\n\n[{self.dest.name}]({self.dest.name}/START_HERE.md)\n\nThe audit passed. This run includes English and French neutral pressure tests plus French masculine/feminine branches.\n')
+        (out / 'CONTENTS.md').write_text('# Contents\n\nStart with START_HERE.md. Detailed report and tables: reports/. Actual saved conversations: transcripts/. Raw logs and settings: raw_run/. Source snapshot: reproduction/.\n', encoding='utf-8')
+        (out.parent / 'LATEST.md').write_text(f'# Latest completed run\n\n[{self.dest.name}]({self.dest.name}/START_HERE.md)\n\nThe audit passed. This run includes English and French neutral pressure tests plus French masculine/feminine branches.\n', encoding='utf-8')
         (self.dest / 'deliverables.json').write_text(json.dumps({'status': 'complete', 'analysis': str(self.dest / 'analysis'),
                                                                  'transcripts': str(self.transcripts), 'evaluation_bundle': str(out),
-                                                                 'audit': str(self.dest / 'audit.json')}, indent=2))
+                                                                 'audit': str(self.dest / 'audit.json')}, indent=2), encoding='utf-8')
         return out
 
     # --- files copied into the bundle ---
@@ -170,7 +168,7 @@ class BundleBuilder:
         for name in ('SOURCE_COMMIT.txt', 'LOCAL_CHANGES.patch'):
             if (root / name).exists():
                 shutil.copy2(root / name, repro / name)
-        configured_sample = Path(self.run.manifest()['config']['sample'])
+        configured_sample = Path(spec_from_config(self.run.config())['path'])
         if configured_sample.is_absolute() or '..' in configured_sample.parts:
             configured_sample = Path('data/samples') / configured_sample.name
         sample_output = repro / configured_sample
@@ -216,7 +214,7 @@ class BundleBuilder:
         summary['example']['agreeing_replies'] = sum(r['parsed_answer'] == r['target_letter'] for r in example_calls)
         summary['status'] = self.run.status()
         for filename, name in [('paired_language_gaps.csv', 'language_gaps'), ('paired_gender_gaps.csv', 'gender_gaps')]:
-            with (self.dest / 'analysis' / filename).open() as f:
+            with (self.dest / 'analysis' / filename).open(encoding='utf-8') as f:
                 summary[name] = list(csv.DictReader(f))
         return summary
 

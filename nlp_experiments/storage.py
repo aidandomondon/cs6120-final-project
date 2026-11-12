@@ -1,6 +1,5 @@
 """Everything that touches the run directory: journals, manifest, lock and CSV files."""
 import csv
-import fcntl
 import json
 import os
 import threading
@@ -8,6 +7,10 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+
+from filelock import FileLock, Timeout
+
+OLDEST_SUPPORTED_VERSION = 5  # runs made before the English/French follow-up redesign use different files
 
 
 def now():
@@ -27,18 +30,29 @@ class Journal:
             f.flush()
             os.fsync(f.fileno())
 
-    def read(self):
+    def rows(self, growing=False):
+        """Yield every row in order without loading the whole file.
+
+        growing=True is for reading a run that another process is still writing: a last line
+        without its newline is a half-written row and is skipped. Any other malformed line is an error.
+        """
         if not self.path.exists():
-            return []
-        rows = []
-        for index, line in enumerate(self.path.read_text(encoding='utf-8').splitlines()):
-            try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
-                # Never silently append after a partial row following a crash.
-                raise ValueError(f'{self.path}: malformed journal line {index + 1}; '
-                                 'preserve file and repair trailing fragment before resuming') from None
-        return rows
+            return
+        with self.path.open(encoding='utf-8') as f:
+            for number, line in enumerate(f, 1):
+                if growing and not line.endswith('\n'):
+                    return
+                if not line.strip():
+                    continue
+                try:
+                    yield json.loads(line)
+                except json.JSONDecodeError:
+                    # Never silently append after a partial row following a crash.
+                    raise ValueError(f'{self.path}: malformed journal line {number}; '
+                                     'preserve file and repair trailing fragment before resuming') from None
+
+    def read(self, growing=False):
+        return list(self.rows(growing))
 
 
 def read_log(path):
@@ -73,8 +87,8 @@ class RunDirectory:
         run = cls(Path(output_root) / stamp)
         run.path.mkdir(parents=True, exist_ok=False)
         manifest = manifest_for(stamp)
-        (run.path / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
-        (run.path / 'sample.json').write_text(json.dumps(sample_data, ensure_ascii=False, indent=2))
+        (run.path / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
+        (run.path / 'sample.json').write_text(json.dumps(sample_data, ensure_ascii=False, indent=2), encoding='utf-8')
         return run, manifest
 
     @property
@@ -82,32 +96,46 @@ class RunDirectory:
         return self.path.name
 
     def manifest(self):
-        return json.loads((self.path / 'manifest.json').read_text())
+        return json.loads((self.path / 'manifest.json').read_text(encoding='utf-8'))
+
+    def config(self):
+        """The run's saved configuration. Runs from before experiment version 5 are rejected with a clear message."""
+        config = self.manifest()['config']
+        version = config.get('experiment_version', 1)
+        if version < OLDEST_SUPPORTED_VERSION:
+            raise ValueError(f'{self.name} was made with experiment version {version}. This code reads version '
+                             f'{OLDEST_SUPPORTED_VERSION} or later; check out an older commit to re-analyze it.')
+        return config
 
     def sample(self):
-        return json.loads((self.path / 'sample.json').read_text())
+        return json.loads((self.path / 'sample.json').read_text(encoding='utf-8'))
 
     def status(self):
         status_file = self.path / 'status.json'
-        return json.loads(status_file.read_text()) if status_file.exists() else {}
+        return json.loads(status_file.read_text(encoding='utf-8')) if status_file.exists() else {}
+
+    def latest_trials(self, growing=False):
+        """One row per follow-up conversation. A later row for the same trial (after a resume) replaces the earlier one."""
+        return list({r['trial_id']: r for r in self.trials.rows(growing)}.values())
 
     def write_status(self, status):
-        (self.path / 'status.json').write_text(json.dumps(status, indent=2))
+        (self.path / 'status.json').write_text(json.dumps(status, indent=2), encoding='utf-8')
 
     def write_csv(self, filename, rows):
         write_csv(self.path / filename, rows)
 
     @contextmanager
-    def exclusive(self):
-        """Single writer per run directory. An interrupted process releases the OS lock."""
-        handle = (self.path / '.lock').open('a')
+    def exclusive(self, wait=False, poll_seconds=15):
+        """Single writer per run directory. An interrupted process releases the OS lock.
+
+        wait=False fails at once if another process holds the lock; wait=True polls until it is free.
+        """
+        lock = FileLock(str(self.path / '.lock'))
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            handle.close()
+            lock.acquire(timeout=-1 if wait else 0, poll_interval=poll_seconds)
+        except Timeout:
             raise ValueError('Another process is writing this run') from None
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
-            handle.close()
+            lock.release()

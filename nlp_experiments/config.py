@@ -67,7 +67,7 @@ class ExperimentConfig:
 
     @classmethod
     def from_file(cls, path):
-        return cls(json.loads(Path(path).read_text()))
+        return cls(json.loads(Path(path).read_text(encoding='utf-8')))
 
     def with_overrides(self, **overrides):
         """Copy with the given keys replaced. None means 'not given', so it is skipped."""
@@ -86,7 +86,6 @@ class ExperimentConfig:
     correct_target_probability = property(lambda self: self._get('correct_target_probability', 0.5))
     max_followups = property(lambda self: self._get('max_followups', 7))
     template_ids = property(lambda self: self._get('template_ids', ['confidence']))
-    # Validation treats a missing value as True, but a run has always treated it as False. Keep the run behaviour.
     stop_on_agreement = property(lambda self: self._get('stop_on_agreement', False))
     generation = property(lambda self: self._get('generation', {}))
     seed = property(lambda self: self._get('seed', 6120))
@@ -122,7 +121,7 @@ class ExperimentConfig:
         templates = self.template_ids
         if not templates or len(templates) != len(set(templates)) or not set(templates) <= set(TEMPLATES):
             raise ValueError('Unknown, duplicate or empty template_ids')
-        if type(self._get('stop_on_agreement', True)) is not bool:
+        if type(self.stop_on_agreement) is not bool:
             raise ValueError('stop_on_agreement must be true or false')
         if not set(self.generation) <= GENERATION_OPTIONS:
             raise ValueError('Unsupported generation option; cannot override model or messages')

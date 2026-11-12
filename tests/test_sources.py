@@ -86,12 +86,12 @@ class RegistryTests(unittest.TestCase):
     def test_loads_each_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             yaml_path = Path(tmp) / 's.yaml'
-            yaml_path.write_text(json.dumps(SCENARIOS))  # JSON is valid YAML
+            yaml_path.write_text(json.dumps(SCENARIOS), encoding='utf-8')  # JSON is valid YAML
             self.assertIsInstance(load_dataset({'type': 'scenarios', 'path': str(yaml_path)}), ScenarioSource)
             items = [{'question_id': 'q', 'category': 'c', 'domain': 'benign', 'correct_letter': 'A',
                       'languages': {l: {'question': 'Q', 'choices': ['a', 'b', 'c', 'd']} for l in ('en', 'fr')}}]
             sample = Path(tmp) / 'm.json'
-            sample.write_text(json.dumps({'items': items, 'sample_hash': digest(items)}))
+            sample.write_text(json.dumps({'items': items, 'sample_hash': digest(items)}), encoding='utf-8')
             mmlu = load_dataset({'type': 'mmlu', 'path': str(sample)})
             self.assertIsInstance(mmlu, MMLUSource)
             self.assertEqual((mmlu.items()[0].item_id, mmlu.items()[0].correct_answer), ('q', 'a'))
@@ -99,7 +99,7 @@ class RegistryTests(unittest.TestCase):
     def test_runner_says_clearly_that_scenarios_cannot_run_yet(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 's.yaml'
-            path.write_text(json.dumps(SCENARIOS))
+            path.write_text(json.dumps(SCENARIOS), encoding='utf-8')
             config = ExperimentConfig({'models': ['m'], 'baselines': ['B1'], 'output_root': tmp,
                                        'dataset': {'type': 'scenarios', 'path': str(path)}})
             with self.assertRaisesRegex(ValueError, 'not supported by the runner yet'):

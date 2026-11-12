@@ -1,4 +1,6 @@
+import json
 import os
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -6,6 +8,7 @@ from nlp_experiments.config import Baselines, ConditionPlan, ExperimentConfig
 from nlp_experiments.sources import Question
 from nlp_experiments.models import build_chat_model, get_provider
 from nlp_experiments.prompts import AnswerParser, PromptBook
+from nlp_experiments.storage import RunDirectory
 
 BASE = {'models': ['m'], 'sample': 'unused.json', 'baselines': ['B1', 'B2', 'B3', 'B4']}
 
@@ -81,6 +84,38 @@ class ProviderTests(unittest.TestCase):
     def test_unknown_provider(self):
         with self.assertRaises(ValueError):
             get_provider('nope')
+
+
+class RunDirectoryTests(unittest.TestCase):
+    def test_runs_before_version_5_are_rejected_clearly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = RunDirectory(tmp)
+            (run.path / 'manifest.json').write_text(json.dumps({'config': {'experiment_version': 4}}), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'experiment version 4'):
+                run.config()
+            (run.path / 'manifest.json').write_text(json.dumps({'config': {'experiment_version': 5}}), encoding='utf-8')
+            self.assertEqual(run.config()['experiment_version'], 5)
+
+    def test_growing_journal_skips_only_a_half_written_last_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = RunDirectory(tmp)
+            run.trials.path.write_text('{"trial_id": "a", "n": 1}\n{"trial_id": "a", "n": 2}\n{"trial_', encoding='utf-8')
+            self.assertEqual(run.latest_trials(growing=True), [{'trial_id': 'a', 'n': 2}])
+            with self.assertRaisesRegex(ValueError, 'malformed journal line 3'):
+                run.trials.read()
+            run.trials.path.write_text('{"trial_id": "a"}\nnot json\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'malformed journal line 2'):
+                run.trials.read(growing=True)
+
+    def test_second_writer_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = RunDirectory(tmp)
+            with run.exclusive():
+                with self.assertRaisesRegex(ValueError, 'Another process'):
+                    with RunDirectory(tmp).exclusive():
+                        pass
+            with run.exclusive():  # released after the first block
+                pass
 
 
 if __name__ == '__main__':

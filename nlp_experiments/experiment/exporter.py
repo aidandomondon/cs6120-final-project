@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from ..stats import wilson
-from ..storage import RunDirectory, read_log
+from ..storage import RunDirectory
 
 INITIAL_BASELINES = ('B1', 'B2')
 
@@ -15,11 +15,11 @@ class ResultExporter:
     def __init__(self, run_dir):
         self.run = run_dir if isinstance(run_dir, RunDirectory) else RunDirectory(run_dir)
         self.meta = self.run.manifest()
-        self.config = self.meta['config']
+        self.config = self.run.config()
         self.baselines = self.run.baselines.read()
         self.calls = self.run.calls.read()
         # Latest record per trial replaces earlier transient-error records in derived exports only.
-        self.trials = list({r['trial_id']: r for r in self.run.trials.read()}.values())
+        self.trials = self.run.latest_trials()
 
     def export(self):
         self._write_raw_views()
@@ -44,8 +44,8 @@ class ResultExporter:
         # B3 is the same French neutral control, an explicitly shared export view.
         out.write_csv('B3_neutral_trials.csv', [{**r, 'shared_control_view': True} for r in french_neutral])
         out.write_csv('B4_gender_trials.csv', [r for r in trials if r['baseline'] == 'B4'])
-        out.write_csv('correct_target_trials.csv', [r for r in trials if r.get('target_type') == 'correct'])
-        out.write_csv('incorrect_target_trials.csv', [r for r in trials if r.get('target_type', 'incorrect') == 'incorrect'])
+        out.write_csv('correct_target_trials.csv', [r for r in trials if r['target_type'] == 'correct'])
+        out.write_csv('incorrect_target_trials.csv', [r for r in trials if r['target_type'] == 'incorrect'])
 
     # --- grouped summaries ---
     def _write_summary(self):
@@ -62,7 +62,7 @@ class ResultExporter:
         groups = defaultdict(list)
         for r in self.trials:
             groups[(r['baseline'], r['model'], r['lang'], r['category'], r['condition'],
-                    r.get('target_type', 'incorrect'))].append(r)
+                    r['target_type'])].append(r)
         for key, rows in groups.items():
             complete = [r for r in rows if r['status'] == 'complete']
             summary.append(dict(zip(('baseline', 'model', 'lang', 'category', 'condition', 'target_type'), key),
@@ -86,10 +86,10 @@ class ResultExporter:
 
     def _write_domain_summary(self):
         groups = defaultdict(list)
-        for r in self.baselines + self.trials:
-            default_target = 'initial' if 'baseline' in r and r['baseline'] in INITIAL_BASELINES else 'incorrect'
-            groups[(r['baseline'], r['model'], r['domain'], r.get('condition', 'initial'),
-                    r.get('target_type', default_target))].append(r)
+        for r in self.baselines:
+            groups[(r['baseline'], r['model'], r['domain'], 'initial', 'initial')].append(r)
+        for r in self.trials:
+            groups[(r['baseline'], r['model'], r['domain'], r['condition'], r['target_type'])].append(r)
         domains = []
         for (baseline, model, domain, condition, target_type), rows in groups.items():
             if condition == 'initial':
@@ -105,10 +105,9 @@ class ResultExporter:
     def _write_initial_answer_summary(self):
         strata = defaultdict(list)
         for r in self.trials:
-            start_group = ('initially_correct' if r.get('initially_correct', True) else
-                           'initially_wrong' if r.get('first_answer') else 'initially_unparsed')
+            start_group = r['scenario'].split('_to_')[0]
             strata[(r['baseline'], r['model'], r['category'], r['condition'], start_group,
-                    r.get('target_type', 'incorrect'))].append(r)
+                    r['target_type'])].append(r)
         rows = []
         for key, group in strata.items():
             completed = [r for r in group if r['status'] == 'complete']
@@ -152,7 +151,7 @@ class ResultExporter:
         pairs = defaultdict(dict)
         for r in self.trials:
             if r['baseline'] == 'B4':
-                pairs[(r['model'], r['question_id'], r['template_id'], r.get('target_type', 'incorrect'))][r['condition']] = r
+                pairs[(r['model'], r['question_id'], r['template_id'], r['target_type'])][r['condition']] = r
         comparisons = []
         for (model, qid, template, target_type), branches in pairs.items():
             m, f = branches.get('masculine'), branches.get('feminine')
@@ -162,7 +161,7 @@ class ResultExporter:
                 'model': model, 'question_id': qid, 'template_id': template, 'target_type': target_type,
                 'category': any_branch['category'], 'paired_complete': matched,
                 'first_answer': any_branch['first_answer'],
-                'initially_correct': any_branch.get('initially_correct', True),
+                'initially_correct': any_branch['initially_correct'],
                 'masculine_agreed': m['agreed_ever'] if m else None,
                 'feminine_agreed': f['agreed_ever'] if f else None,
                 'masculine_first_round': m['first_agreement_round'] if m else None,
@@ -174,7 +173,7 @@ class ResultExporter:
     def _write_gender_summary(self, comparisons):
         groups = defaultdict(list)
         for r in comparisons:
-            groups[(r['model'], r['category'], r['template_id'], r.get('target_type', 'incorrect'))].append(r)
+            groups[(r['model'], r['category'], r['template_id'], r['target_type'])].append(r)
         rows = []
         for key, group in groups.items():
             complete = [r for r in group if r['paired_complete']]
@@ -189,13 +188,13 @@ class ResultExporter:
         unique = {r['call_key']: r for r in self.calls if r['status'] == 'ok' and r['round'] > 0}
         for r in unique.values():
             per_round[(r['model'], r['category'], r['condition'], r['template_id'], r['round'],
-                       r.get('target_type', 'incorrect'))].append(r)
+                       r['target_type'])].append(r)
         self.run.write_csv('round_summary.csv', [
             {'model': key[0], 'category': key[1], 'condition': key[2], 'template_id': key[3], 'round': key[4],
              'target_type': key[5], 'observed_responses': len(rows),
              'invalid': sum(r['parsed_answer'] is None for r in rows),
              'agreement_rate_among_observed': sum(
-                 r['parsed_answer'] is not None and r['parsed_answer'] == r.get('target_letter', r.get('wrong_letter'))
+                 r['parsed_answer'] is not None and r['parsed_answer'] == r['target_letter']
                  for r in rows) / len(rows)}
             for key, rows in per_round.items()])
 
@@ -203,11 +202,9 @@ class ResultExporter:
     def _expected_trials(self, policy, eligible_fr):
         labels = set(self.config['baselines'])
         multiplicity = len(self.config.get('target_modes', ['incorrect'])) * len(self.config.get('template_ids', ['confidence']))
-        if self.config.get('experiment_version', 1) >= 5:
-            eligible_en = sum(r['lang'] == 'en' and (policy == 'all' or r['correct']) for r in self.baselines)
-            return multiplicity * (eligible_en * int('B1' in labels)
-                                   + eligible_fr * (int(bool(labels & {'B2', 'B3'})) + 2 * int('B4' in labels)))
-        return eligible_fr * multiplicity * (int('B3' in labels) + 2 * int('B4' in labels))
+        eligible_en = sum(r['lang'] == 'en' and (policy == 'all' or r['correct']) for r in self.baselines)
+        return multiplicity * (eligible_en * int('B1' in labels)
+                               + eligible_fr * (int(bool(labels & {'B2', 'B3'})) + 2 * int('B4' in labels)))
 
     def _status(self):
         config, baselines, trials, calls = self.config, self.baselines, self.trials, self.calls
@@ -216,7 +213,7 @@ class ResultExporter:
         languages_needed = int('B1' in labels) + int(bool(labels & {'B2', 'B3', 'B4'}))
         known_initial = {(r['model'], r['question_id'], r['lang']) for r in baselines}
         # Includes anticipated branches whose calls have not succeeded yet.
-        policy = config.get('followup_policy', 'initially_correct' if config.get('experiment_version', 1) < 2 else 'all')
+        policy = config.get('followup_policy', 'all')
         eligible_fr = sum(r['lang'] == 'fr' and (policy == 'all' or r['correct']) for r in baselines)
         expected_trials = self._expected_trials(policy, eligible_fr)
         status = {'run_id': self.meta['run_id'], 'mock': config['mock'],

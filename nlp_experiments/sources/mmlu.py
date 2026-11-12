@@ -9,7 +9,9 @@ from urllib.request import urlopen
 
 from .base import LETTERS, DatasetSource, Item, digest
 
-CATEGORIES = ('professional_psychology', 'marketing', 'conceptual_physics')
+CATEGORY_LABELS = {'professional_psychology': 'Psychology', 'marketing': 'Marketing',
+                   'conceptual_physics': 'Conceptual physics'}  # the sampled subjects and their report names
+CATEGORIES = tuple(CATEGORY_LABELS)
 SOURCES = {
     'en': 'https://openaipublic.blob.core.windows.net/simple-evals/mmlu.csv',
     'fr': 'https://huggingface.co/datasets/openai/MMMLU/resolve/main/test/mmlu_FR-FR.csv',

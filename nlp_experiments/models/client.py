@@ -17,7 +17,7 @@ def load_env(path='.env'):
     """Copy known keys from a local .env file into the environment (real environment variables win)."""
     if not Path(path).exists():
         return
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding='utf-8').splitlines():
         if line.strip().startswith(SECRET_PREFIXES):
             name, value = line.strip().split('=', 1)
             os.environ.setdefault(name, value.strip().strip('\"\''))
@@ -96,7 +96,7 @@ class ModelClient:
                 try:
                     self.models[key] = build_chat_model(self.provider, model, generation, self.timeout, self.ollama)
                 except ImportError:
-                    raise ValueError('Install the project dependencies: .venv/bin/python -m pip install -e .') from None
+                    raise ValueError('Install the project dependencies: python -m pip install -e .') from None
             return self.models[key]
 
     def ask(self, model, messages, generation, record_attempt):

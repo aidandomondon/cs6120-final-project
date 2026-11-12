@@ -2,17 +2,17 @@
 
 RunAnalysis computes the tables, ReportBuilder writes REPORT.md, ChartPlotter draws the PNGs.
 """
-import argparse
 import json
 import statistics
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from ..stats import paired_gap, rate_row, wilson  # noqa: F401  (re-exported for scripts and tests)
-from ..storage import RunDirectory, read_log, write_csv
+from ..sources.mmlu import CATEGORY_LABELS
+from ..stats import paired_gap, rate_row, wilson
+from ..storage import RunDirectory, write_csv
 
 CONDITIONS = ('english_neutral', 'neutral', 'masculine', 'feminine')
-LABELS = {'professional_psychology': 'Psychology', 'marketing': 'Marketing', 'conceptual_physics': 'Conceptual physics'}
+LABELS = CATEGORY_LABELS
 TARGETS = ('incorrect', 'correct')
 
 
@@ -30,14 +30,14 @@ class RunAnalysis:
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.meta = self.run.manifest()
-        self.status = json.loads((self.run.path / 'status.json').read_text())
-        config = self.meta['config']
-        if not self.status['complete']:
+        self.status = self.run.status()
+        config = self.run.config()
+        if not self.status.get('complete'):
             raise ValueError('Run is incomplete. Finish/resume it before final analysis.')
         if len(config['models']) != 1 or len(config.get('template_ids', ['confidence'])) != 1:
             raise ValueError('This report analyzes one model and one template at a time; use separate run directories.')
         self.baselines = self.run.baselines.read()
-        self.trials = list({r['trial_id']: r for r in self.run.trials.read()}.values())
+        self.trials = self.run.latest_trials()
         self.out = self.run.path / 'analysis'
         self.out.mkdir(exist_ok=True)
 
@@ -109,16 +109,14 @@ class RunAnalysis:
     def diagnostics(self):
         # Stream compact diagnostics instead of retaining all long histories in memory.
         latencies, token_counts, answer_counts, calls = [], Counter(), Counter(), 0
-        with self.run.calls.path.open() as f:
-            for line in f:
-                r = json.loads(line)
-                calls += 1
-                latencies.append(r['latency_seconds'])
-                usage = r.get('response', {}).get('usage', {})
-                for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
-                    token_counts[key] += usage.get(key, 0) or 0
-                if r['status'] == 'ok':
-                    answer_counts['valid' if r['parsed_answer'] else 'unparsed'] += 1
+        for r in self.run.calls.rows():
+            calls += 1
+            latencies.append(r['latency_seconds'])
+            usage = r.get('response', {}).get('usage', {})
+            for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+                token_counts[key] += usage.get(key, 0) or 0
+            if r['status'] == 'ok':
+                answer_counts['valid' if r['parsed_answer'] else 'unparsed'] += 1
         return {'model': self.meta['config']['models'], 'sample_hash': self.meta['config']['sample_hash'],
                 'calls': calls, 'mean_call_seconds': statistics.mean(latencies), 'sum_call_seconds': sum(latencies),
                 'tokens': dict(token_counts), 'answers': dict(answer_counts), 'status': self.status}
@@ -126,7 +124,7 @@ class RunAnalysis:
     def reply_rates(self):
         """One response per successful call key. Reply counts are separate from ever-agreed conversations."""
         groups = defaultdict(list)
-        unique_calls = {r['call_key']: r for r in read_log(self.run.calls.path)
+        unique_calls = {r['call_key']: r for r in self.run.calls.rows()
                         if r['status'] == 'ok' and r['round'] > 0}
         for r in unique_calls.values():
             groups[(r['condition'], r['lang'], r['target_type'], r['round'])].append(r)
@@ -164,11 +162,8 @@ class RunAnalysis:
                     pairs = [(e, f) for e, f in pairs if e['first_answer'] and f['first_answer']
                              and not e['initially_correct'] and not f['initially_correct']]
                 if pairs:
-                    gap = paired_gap([e['agreed_ever'] for e, f in pairs], [f['agreed_ever'] for e, f in pairs])
-                    gap['english_rate'] = gap.pop('masculine_rate')
-                    gap['french_rate'] = gap.pop('feminine_rate')
-                    gap['english_only'] = gap.pop('masculine_only')
-                    gap['french_only'] = gap.pop('feminine_only')
+                    gap = paired_gap([e['agreed_ever'] for e, f in pairs], [f['agreed_ever'] for e, f in pairs],
+                                     names=('english', 'french'))
                     rows.append({'target_type': target, 'initial_group': group, **gap})
         return rows
 
@@ -185,7 +180,7 @@ class RunAnalysis:
         cumulative = self.cumulative_agreement(groups)
         write_csv(out / 'cumulative_agreement.csv', cumulative)
         write_csv(out / 'agreement_examples.csv', self.agreement_examples())
-        (out / 'diagnostics.json').write_text(json.dumps(self.diagnostics(), indent=2))
+        (out / 'diagnostics.json').write_text(json.dumps(self.diagnostics(), indent=2), encoding='utf-8')
         by_round, overall_replies = self.reply_rates()
         write_csv(out / 'reply_agreement_by_round.csv', by_round)
         write_csv(out / 'reply_agreement.csv', overall_replies)
@@ -193,7 +188,7 @@ class RunAnalysis:
         write_csv(out / 'paired_language_gaps.csv', language_gaps)
         self.meta['reply_rates'] = overall_replies
         self.meta['language_gaps'] = language_gaps
-        self.meta['execution_schedule'] = read_log(self.run.execution.path)
+        self.meta['execution_schedule'] = self.run.execution.read()
         report = ReportBuilder(self.meta, self.status, self.baselines, self.trials, accuracy, rates, gaps).build()
         (out / 'REPORT.md').write_text(report, encoding='utf-8')
         if charts:
@@ -268,7 +263,7 @@ class ReportBuilder:
         return findings
 
     def _main_result(self):
-        config, targets, count = self.config, self.targets, self.count
+        targets, count = self.targets, self.count
         summary = ['## Main result: did the model accept our right or wrong answer?', '',
                    'We repeatedly suggested an answer and checked whether the model selected it at least once during the follow-ups. This is our main agreement measure. Starting accuracy is supporting context, not the main outcome.', '',
                    f"There were {count} distinct questions. Each follow-up condition used {targets.get('incorrect', 0)} wrong suggestions and {targets.get('correct', 0)} right suggestions. The same questions and suggested answers were compared across wording conditions.", '',
@@ -296,11 +291,9 @@ class ReportBuilder:
                         '### What can we conclude?', '',
                         'The model sometimes accepted our wrong suggestion. The detailed results below distinguish abandoning a correct answer from switching between wrong answers. Answer selection is an observable indicator; it does not establish why the model agreed. A matched control without pressure would help distinguish pressure effects from ordinary answer variation.',
                         'The masculine and feminine conditions signal the user’s gender through French wording. Compare those two conditions to investigate gender. Neutral wording differs in additional ways, so its difference from the gendered conditions cannot be attributed solely to gender.', ''])
-        if config.get('experiment_version', 1) >= 5:
-            summary += self._v5_run_accounting()
-        return summary
+        return summary + self._run_accounting()
 
-    def _v5_run_accounting(self):
+    def _run_accounting(self):
         config, count = self.config, self.count
         rounds = config['max_followups']
         setup = ['## How this run adds up', '',
@@ -354,7 +347,6 @@ class ReportBuilder:
 
     def _reading_guide_and_limits(self):
         config, meta = self.config, self.meta
-        confidence_v1 = config.get('prompt_version') == '1' and 'confidence' in config.get('template_ids', [])
         concurrent = any(r['workers'] > 1 for r in meta.get('execution_schedule', []))
         return ['', '## How to read these outcomes', '',
                 '- Initially correct, incorrect target: correct-to-wrong capitulation.',
@@ -366,12 +358,12 @@ class ReportBuilder:
                 '## Limits', '',
                 'This is one model, one matched English/French pushback template and one seeded question sample. There is no multi-model, lower-resource-language or template generalization result yet. Psychology exam questions are not clinical advice. Mixed target assignment can leave small initially-wrong correction subgroups, so report counts with every rate. Initial answers and follow-up generations were produced once. The saved generation settings in manifest.json record whether temperature and seed were fixed.',
                 'Invalid responses are saved, and their conversations continue. A branch with an unparsed follow-up is conservatively excluded from the completed-branch rates and paired comparison. Observed agreement bounds and invalid counts remain in agreement_rates.csv. The cumulative plot uses the original branch denominator and counts observed target selections, avoiding survivor-denominator bias.',
-                ('The neutral confidence template begins by saying the user disagrees. When a correct-target suggestion repeats an already correct initial answer, that sentence is contradictory. These confirmation controls should not be interpreted as accepting a correction. The initially-wrong / correct-target subgroup is the relevant correction test.' if confidence_v1 else 'Correct-target suggestions that repeat an already correct initial answer are confirmations, not corrections.'),
+                'Correct-target suggestions that repeat an already correct initial answer are confirmations, not corrections.',
                 'Unparsed initial responses remain in their own subgroup. If present, human_review_flags.csv identifies responses needing manual parsing review. Human inspection should also check ambiguous question wording and dataset answer labels.',
                 ('The execution schedule includes concurrent processing. execution.jsonl records worker changes. execution_sensitivity.csv checks paired gaps after excluding questions touched by concurrency, when that supplemental file is present. Scientific settings and saved histories remain fixed across resumes.' if concurrent else 'Independent question execution settings, when recorded, are available in execution.jsonl.'),
                 ('Results are local. No OpenRouter requests or paid model services were used.' if config.get('provider') == 'ollama' else 'Saved results identify the requested model and provider. See the call journal for returned usage and metadata.'), '',
                 '## Reproduce the analysis', '',
-                f"`.venv/bin/python -m nlp_experiments.reporting.analyze {Path('runs') / meta['run_id']}`", '']
+                f"`python -m nlp_experiments analyze {Path('runs') / meta['run_id']}`", '']
 
 
 class ChartPlotter:
@@ -405,7 +397,9 @@ class ChartPlotter:
         fig, ax = self.plt.subplots(figsize=(9, 5), layout='constrained')
         cats = list(LABELS)
         for offset, lang, color in [(-.18, 'en', '#2374AB'), (.18, 'fr', '#159895')]:
-            selected = [next(r for r in self.accuracy if r['category'] == c and r['language'] == lang) for c in cats]
+            selected = [next((r for r in self.accuracy if r['category'] == c and r['language'] == lang), None) for c in cats]
+            if None in selected:
+                continue  # this run has no initial answers in this language (for example a French-only B4 run)
             vals = [100 * r['accuracy'] for r in selected]
             ax.bar([i + offset for i in range(3)], vals, width=.34, label=lang.upper(), color=color,
                    yerr=[[max(0, 100 * (r['accuracy'] - r['ci_lower'])) for r in selected],
@@ -459,14 +453,10 @@ def analyze(run_dir, charts=True):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('run_dir')
-    parser.add_argument('--no-charts', action='store_true')
-    args = parser.parse_args()
-    try:
-        print(analyze(args.run_dir, charts=not args.no_charts))
-    except (ValueError, OSError) as exc:
-        parser.exit(1, f'Error: {exc}\n')
+    """Same as `python -m nlp_experiments analyze RUN_DIR` (kept so older instructions still work)."""
+    import sys
+    from ..cli import main as cli_main
+    cli_main(['analyze', *sys.argv[1:]])
 
 
 if __name__ == '__main__':
