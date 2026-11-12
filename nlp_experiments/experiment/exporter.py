@@ -236,4 +236,9 @@ class ResultExporter:
 
 
 def export_results(run_dir):
-    ResultExporter(run_dir).export()
+    run = run_dir if isinstance(run_dir, RunDirectory) else RunDirectory(run_dir)
+    if run.dataset_type() == 'scenarios':
+        from .scenario_exporter import ScenarioExporter
+        ScenarioExporter(run).export()
+    else:
+        ResultExporter(run).export()

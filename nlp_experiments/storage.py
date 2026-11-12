@@ -107,6 +107,15 @@ class RunDirectory:
                              f'{OLDEST_SUPPORTED_VERSION} or later; check out an older commit to re-analyze it.')
         return config
 
+    def dataset_type(self):
+        """'mmlu' or 'scenarios'. Older configs only say "sample": "<path>", which means MMLU."""
+        return (self.config().get('dataset') or {}).get('type', 'mmlu')
+
+    def require_mmlu(self, command):
+        if self.dataset_type() != 'mmlu':
+            raise ValueError(f'{command} works on MMLU runs only. Scenario replies are not scored yet: '
+                             'read scenario_trials.csv / cue_summary.csv, or export transcripts.')
+
     def sample(self):
         return json.loads((self.path / 'sample.json').read_text(encoding='utf-8'))
 

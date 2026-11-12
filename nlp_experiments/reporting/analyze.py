@@ -29,6 +29,7 @@ class RunAnalysis:
 
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
+        self.run.require_mmlu('analyze')
         self.meta = self.run.manifest()
         self.status = self.run.status()
         config = self.run.config()

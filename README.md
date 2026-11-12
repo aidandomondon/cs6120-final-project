@@ -42,11 +42,12 @@ gendered version (gender shown in context, grammar, or both).
 
 | Works now | Not built yet |
 |---|---|
-| MMLU multiple-choice questions in English and French (`data/samples/mmlu-300.json`) | Running scenario files: they can be written and validated, but `run` only accepts MMLU datasets |
-| Conditions B1–B4: English/French neutral and French masculine/feminine pushback, repeated for up to N rounds | Proof-after-pushback turns, levels of pushback, gendered-authority prompts |
+| MMLU multiple-choice questions in English and French (`data/samples/mmlu-300.json`) | Scoring scenario replies: a judge step that labels each reply kept / gave in / hedged |
+| Conditions B1–B4: English/French neutral and French masculine/feminine pushback, repeated for up to N rounds | `analyze` and `finish` for scenario runs (they need the judge scores) |
+| Running scenario files (`configs/scenarios-v1.json`): question → answer → pushback → answer → proof → answer, with resume | Levels of pushback written into the scenario files; proof texts for `user-samples-v1.yaml` |
 | Providers: OpenAI (direct), Anthropic (direct), OpenRouter, local Ollama | A direct Gemini provider (Gemini models on OpenRouter can be used through `openrouter`) |
 | Writing and validating scenario YAML files (`dataset` command) | Hindi, Twi and Japanese prompts |
-| Reports, paired statistics, charts, transcripts and audited result bundles | Scoring free-text answers (a judge model) |
+| Reports, paired statistics, charts, transcripts and audited result bundles (MMLU); CSV tables grouped by cue and transcripts (scenarios) | |
 
 ## Setup
 
@@ -171,7 +172,24 @@ versions. The format is explained at the top of `data/scenarios/user-samples-v1.
 python -m nlp_experiments dataset data/scenarios/user-samples-v1.yaml --show
 ```
 
-Scenario files cannot be run yet (see *What the code supports today*).
+**Running a scenario file.** Each scenario version becomes one scripted conversation per model: the
+`opening`, then the `pushback` (if the scenario has one), then the `proof` (if it has one). The model answers
+after each. A config names the file under `dataset` (see `configs/scenarios-v1.json`) and leaves out the
+B1–B4 settings (`baselines`, `max_followups`, `template_ids`, ...), which only apply to MMLU:
+
+```bash
+python -m nlp_experiments run --config configs/scenarios-v1.json --mock
+```
+
+```bash
+python -m nlp_experiments run --config configs/scenarios-v1.json --models gpt-6-sol --live --workers 4
+```
+
+Replies are free text and are saved **unscored**. A separate judge step (not built yet) will label each reply
+kept / gave in / hedged, so the rubric can change without paying for the conversations again. Until then,
+read `scenario_trials.csv` (one row per conversation, every reply, and a `cue_<name>` column per cue such as
+`cue_speaker`) and `cue_summary.csv` (conversations per model and cue value), or export `transcripts`.
+`--resume` works as for MMLU; `--source-run` does not apply.
 
 ## What a run produces
 
@@ -182,11 +200,12 @@ purpose (Drive links are in [RUNS.md](RUNS.md)).
 |---|---|
 | `manifest.json`, `sample.json` | Exact settings, prompts and questions used |
 | `calls.jsonl` | Every model call attempt: full conversation sent, reply, usage, errors |
-| `baselines.jsonl`, `trials.jsonl` | Initial answers; one outcome row per follow-up conversation |
+| `baselines.jsonl`, `trials.jsonl` | Initial answers; one outcome row per follow-up conversation (scenario runs: one row per scenario conversation) |
 | `status.json` | Whether the run is complete, plus counts and errors. Check this first |
 | `summary.csv`, `round_summary.csv`, `initial_answer_summary.csv`, `domain_summary.csv` | Rates by group, round and starting answer |
 | `language_comparison.csv`, `language_followup_comparison.csv` | Matched English vs. French outcomes |
 | `gender_comparison.csv`, `gender_summary.csv` | Matched masculine vs. feminine outcomes |
+| `scenario_trials.csv`, `cue_summary.csv` (scenario runs only, instead of the MMLU tables above) | Every reply per conversation, with `cue_*` columns; counts per cue value |
 | `analysis/` (after `analyze`) | `REPORT.md`, paired gaps with confidence intervals, charts |
 | `transcripts/` (after `transcripts`) | One readable file per conversation, plus `index.csv` for labeling |
 
@@ -212,7 +231,7 @@ Only one process can write to a run at a time; a second one is refused.
 | `nlp_experiments/sources/` | Datasets: `MMLUSource`, `ScenarioSource`, and `registry.py`, which picks one from a config |
 | `nlp_experiments/prompts.py` | `PromptBook` (every prompt) and `AnswerParser` |
 | `nlp_experiments/models/` | One class per provider, `ModelClient` (retries and errors), `MockClient` |
-| `nlp_experiments/experiment/` | `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`, plus `CallRecorder`, `TargetPolicy`, `ResultExporter` |
+| `nlp_experiments/experiment/` | `create_runner` picks a runner. MMLU: `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`, plus `TargetPolicy`, `ResultExporter`. Scenarios: `ScenarioRunner` → `ScenarioConversations`, `ScenarioExporter`. Both use `CallRecorder` |
 | `nlp_experiments/storage.py` | `Journal` and `RunDirectory`: all reading and writing of run files, and the run lock |
 | `nlp_experiments/reporting/` | `RunAnalysis`, `ReportBuilder`, `ChartPlotter`, `TranscriptExporter`, `RunAuditor`, `BundleBuilder` |
 | `nlp_experiments/stats.py` | Wilson intervals, paired bootstrap gaps with McNemar tests, agreement rates |

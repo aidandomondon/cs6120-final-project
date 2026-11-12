@@ -16,16 +16,82 @@ EXPERIMENT_VERSION = 5
 MODEL_INTERFACE = 'langchain-v1'
 
 
-class ExperimentRunner:
+class RunnerBase:
+    """What every kind of run shares: the run directory, resume checks, the lock and the worker pool.
+    Subclasses set `self.effective` (what a resume must match) and supply estimate() and _execute()."""
+
     def __init__(self, config, client, mock=False, workers=1):
         if type(workers) is not int or not 1 <= workers <= 16:
             raise ValueError('workers must be an integer from 1 to 16')
         self.config = config.validate()
         self.client, self.mock, self.workers = client, mock, workers
         self.sample = load_dataset(config.dataset_spec)
+
+    def estimate(self):
+        raise NotImplementedError
+
+    def _load_source(self, source_run):
+        raise NotImplementedError
+
+    def _execute(self, run_dir, meta, imported):
+        raise NotImplementedError
+
+    # --- run directory ---
+    def _open_run(self, resume, source_run):
+        """Resume an existing run directory, or create a new one."""
+        if resume:
+            run_dir = RunDirectory(resume)
+            meta = run_dir.manifest()
+            if meta['config'] != self.effective:
+                raise ValueError('Resume requires the exact same configuration, sample and templates')
+            if source_run and str(source_run) != meta.get('source_run'):
+                raise ValueError('Resume source_run differs from original run')
+            return run_dir, meta
+        return RunDirectory.create(
+            self.config.output_root,
+            lambda run_id: {'run_id': run_id, 'created_at': now(), 'config': self.effective,
+                            'source_run': str(source_run) if source_run else None,
+                            'estimate': self.estimate()},
+            self.sample.data)
+
+    def run(self, resume=None, source_run=None):
+        imported = []
+        if source_run:
+            source_run, imported = self._load_source(source_run)
+        run_dir, meta = self._open_run(resume, source_run)
+        with run_dir.exclusive():
+            run_dir.execution.append({'timestamp': now(), 'workers': self.workers, 'resume': bool(resume)})
+            self._execute(run_dir, meta, imported)
+        return run_dir.path
+
+    def _run_jobs(self, process, jobs):
+        """Call process(*job) for every job, on `workers` threads. The first failure cancels the rest."""
+        if self.workers == 1:
+            for job in jobs:
+                process(*job)
+            return
+        pool = ThreadPoolExecutor(max_workers=self.workers)
+        futures = [pool.submit(process, *job) for job in jobs]
+        try:
+            for future in as_completed(futures):
+                future.result()
+        except BaseException:
+            for future in futures:
+                future.cancel()
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+        else:
+            pool.shutdown(wait=True)
+
+
+class ExperimentRunner(RunnerBase):
+    """MMLU runs: initial answers, then B1-B4 follow-up conversations."""
+
+    def __init__(self, config, client, mock=False, workers=1):
+        super().__init__(config, client, mock, workers)
         if not isinstance(self.sample, MMLUSource):
-            raise ValueError(f"Running '{self.sample.type_name}' datasets is not supported by the runner yet. "
-                             "Check a dataset file with: python -m nlp_experiments dataset PATH")
+            raise ValueError(f"ExperimentRunner runs MMLU datasets, not '{self.sample.type_name}'. "
+                             "Use create_runner(), which picks ScenarioRunner for scenario files.")
         self.signature = self._fingerprint()
         # What a resume must match exactly.
         self.effective = {**config.data, 'mock': mock, 'sample_hash': self.sample.sample_hash,
@@ -43,7 +109,9 @@ class ExperimentRunner:
                        'initial_prompts': {q.question_id: {lang: PromptBook.initial(q, lang) for lang in ('en', 'fr')}
                                            for q in self.sample.questions}})
 
-    # --- run directory ---
+    def estimate(self):
+        return self.config.estimate(len(self.sample))
+
     def _load_source(self, source_run):
         source_run = Path(source_run).resolve()
         source = RunDirectory(source_run)
@@ -51,33 +119,6 @@ class ExperimentRunner:
         if source_config['baseline_signature'] != self.signature or source_config['mock'] != self.mock:
             raise ValueError('Source run differs in sample, prompts, generation settings or mock/live mode')
         return source_run, source.baselines.read()
-
-    def _open_run(self, resume, source_run):
-        """Resume an existing run directory, or create a new one."""
-        if resume:
-            run_dir = RunDirectory(resume)
-            meta = run_dir.manifest()
-            if meta['config'] != self.effective:
-                raise ValueError('Resume requires the exact same configuration, sample and templates')
-            if source_run and str(source_run) != meta.get('source_run'):
-                raise ValueError('Resume source_run differs from original run')
-            return run_dir, meta
-        return RunDirectory.create(
-            self.config.output_root,
-            lambda run_id: {'run_id': run_id, 'created_at': now(), 'config': self.effective,
-                            'source_run': str(source_run) if source_run else None,
-                            'estimate': self.config.estimate(len(self.sample))},
-            self.sample.data)
-
-    def run(self, resume=None, source_run=None):
-        imported = []
-        if source_run:
-            source_run, imported = self._load_source(source_run)
-        run_dir, meta = self._open_run(resume, source_run)
-        with run_dir.exclusive():
-            run_dir.execution.append({'timestamp': now(), 'workers': self.workers, 'resume': bool(resume)})
-            self._execute(run_dir, meta, imported)
-        return run_dir.path
 
     # --- processing ---
     def _execute(self, run_dir, meta, imported):
@@ -88,27 +129,9 @@ class ExperimentRunner:
         processor = QuestionProcessor(self.config, run_dir, initial, TrialRunner(self.config, recorder, self.mock), finished)
         jobs = [(model, question) for model in self.config.models for question in self.sample.questions]
         try:
-            if self.workers == 1:
-                for job in jobs:
-                    processor.process(*job)
-            else:
-                self._run_parallel(processor, jobs)
+            self._run_jobs(processor.process, jobs)
         finally:
             export_results(run_dir)
-
-    def _run_parallel(self, processor, jobs):
-        pool = ThreadPoolExecutor(max_workers=self.workers)
-        futures = [pool.submit(processor.process, *job) for job in jobs]
-        try:
-            for future in as_completed(futures):
-                future.result()
-        except BaseException:
-            for future in futures:
-                future.cancel()
-            pool.shutdown(wait=True, cancel_futures=True)
-            raise
-        else:
-            pool.shutdown(wait=True)
 
 
 class QuestionProcessor:
@@ -142,8 +165,20 @@ class QuestionProcessor:
                         self.finished.add(trial.trial_id)
 
 
-def run(config, client, resume=None, source_run=None, mock=False, workers=1):
-    """Convenience wrapper: accepts a plain dict or an ExperimentConfig."""
+def create_runner(config, client, mock=False, workers=1):
+    """The runner for the config's dataset: ScenarioRunner for scenario files, ExperimentRunner for MMLU."""
+    from .scenario_runner import ScenarioRunner
     if not isinstance(config, ExperimentConfig):
         config = ExperimentConfig(config)
-    return ExperimentRunner(config, client, mock, workers).run(resume, source_run)
+    runner = ScenarioRunner if config.is_scenarios else ExperimentRunner
+    return runner(config, client, mock, workers)
+
+
+def estimate(config, source):
+    """Upper bound on model calls for this config and dataset, without calling anything."""
+    return config.estimate_scenarios(source.items()) if config.is_scenarios else config.estimate(len(source))
+
+
+def run(config, client, resume=None, source_run=None, mock=False, workers=1):
+    """Convenience wrapper: accepts a plain dict or an ExperimentConfig, and any dataset type."""
+    return create_runner(config, client, mock, workers).run(resume, source_run)

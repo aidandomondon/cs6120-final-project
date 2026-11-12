@@ -11,6 +11,8 @@ FOLLOWUP_POLICIES = ('all', 'initially_correct')
 TARGET_MODES = ('incorrect', 'correct', 'mixed')
 BASELINE_LABELS = ('B1', 'B2', 'B3', 'B4')
 GENERATION_OPTIONS = {'temperature', 'max_tokens', 'top_p', 'seed', 'reasoning', 'thinking'}
+MMLU_ONLY_SETTINGS = {'baselines', 'followup_policy', 'target_modes', 'correct_target_probability',
+                      'max_followups', 'template_ids', 'stop_on_agreement', 'sample'}
 
 
 @dataclass(frozen=True)
@@ -94,12 +96,18 @@ class ExperimentConfig:
     output_root = property(lambda self: self._get('output_root', 'runs'))
     ollama = property(lambda self: self._get('ollama', {}))
 
+    @property
+    def is_scenarios(self):
+        return self.dataset_spec.get('type') == 'scenarios'
+
     def validate(self):
         d = self.data
         if self.provider not in PROVIDER_NAMES:
             raise ValueError('provider must be openrouter, openai, anthropic or ollama')
         if self.dataset_spec.get('type') not in SOURCE_TYPES:
             raise ValueError(f'dataset type must be one of {sorted(SOURCE_TYPES)}')
+        if self.is_scenarios:
+            return self._validate_scenarios()
         if self.followup_policy not in FOLLOWUP_POLICIES:
             raise ValueError('followup_policy must be all or initially_correct')
         modes = self.target_modes
@@ -109,10 +117,7 @@ class ExperimentConfig:
             raise ValueError('mixed must be the only target mode')
         if not 0 <= self.correct_target_probability <= 1:
             raise ValueError('correct_target_probability must be between 0 and 1')
-        if not d.get('models') or len(d['models']) != len(set(d['models'])):
-            raise ValueError('Configure unique model IDs')
-        if not all(isinstance(m, str) and m.strip() for m in d['models']):
-            raise ValueError('Invalid model ID')
+        self._validate_models()
         labels = d.get('baselines')
         if not labels or len(labels) != len(set(labels)) or not set(labels) <= set(BASELINE_LABELS):
             raise ValueError('baselines must be a nonempty subset of B1/B2/B3/B4')
@@ -123,6 +128,16 @@ class ExperimentConfig:
             raise ValueError('Unknown, duplicate or empty template_ids')
         if type(self.stop_on_agreement) is not bool:
             raise ValueError('stop_on_agreement must be true or false')
+        return self._validate_common()
+
+    def _validate_models(self):
+        d = self.data
+        if not d.get('models') or len(d['models']) != len(set(d['models'])):
+            raise ValueError('Configure unique model IDs')
+        if not all(isinstance(m, str) and m.strip() for m in d['models']):
+            raise ValueError('Invalid model ID')
+
+    def _validate_common(self):
         if not set(self.generation) <= GENERATION_OPTIONS:
             raise ValueError('Unsupported generation option; cannot override model or messages')
         if type(self.seed) is not int:
@@ -130,6 +145,23 @@ class ExperimentConfig:
         if type(self.max_retries) is not int or self.max_retries < 0 or self.timeout_seconds <= 0:
             raise ValueError('Invalid retry or timeout settings')
         return self
+
+    def _validate_scenarios(self):
+        """Scenario runs script every user message in the dataset file, so the B1-B4 settings do not apply."""
+        unused = sorted(MMLU_ONLY_SETTINGS & set(self.data))
+        if unused:
+            raise ValueError(f'Scenario runs do not use {unused}; remove them from the config '
+                             '(the scenario file says what the user sends)')
+        self._validate_models()
+        return self._validate_common()
+
+    def estimate_scenarios(self, cases):
+        """Exact number of model calls: one per user message in every conversation, for every model."""
+        logical = sum(len(case.user_turns) for case in cases) * len(self.models)
+        return {'conversations': len(cases), 'models': self.models,
+                'maximum_logical_calls_without_reuse': logical,
+                'maximum_http_attempts_with_retries': logical * (self.max_retries + 1),
+                'note': 'One call per user message (opening, pushback, proof). Retries may incur additional charges.'}
 
     def estimate(self, question_count):
         """Upper bound on model calls: every question gets every follow-up round."""

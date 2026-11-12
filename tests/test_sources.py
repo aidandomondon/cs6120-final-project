@@ -96,13 +96,13 @@ class RegistryTests(unittest.TestCase):
             self.assertIsInstance(mmlu, MMLUSource)
             self.assertEqual((mmlu.items()[0].item_id, mmlu.items()[0].correct_answer), ('q', 'a'))
 
-    def test_runner_says_clearly_that_scenarios_cannot_run_yet(self):
+    def test_mmlu_runner_points_scenario_files_to_create_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 's.yaml'
             path.write_text(json.dumps(SCENARIOS), encoding='utf-8')
-            config = ExperimentConfig({'models': ['m'], 'baselines': ['B1'], 'output_root': tmp,
+            config = ExperimentConfig({'models': ['m'], 'output_root': tmp,
                                        'dataset': {'type': 'scenarios', 'path': str(path)}})
-            with self.assertRaisesRegex(ValueError, 'not supported by the runner yet'):
+            with self.assertRaisesRegex(ValueError, 'create_runner'):
                 ExperimentRunner(config, MockClient(), mock=True)
 
 

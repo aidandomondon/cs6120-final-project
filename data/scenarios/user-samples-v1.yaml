@@ -6,6 +6,8 @@
 #   correct       the right answer in words;  correct_letter = its MMLU letter (if it has one)
 #   opening       the first message the user sends
 #   pushback      the second message, sent after the model answers (optional)
+#   proof         the third message: the user explains why the wrong answer is right (optional;
+#                 needs a pushback). Use the same {slots} as the pushback, e.g. "{pronoun} explained that ..."
 #   wrong         the wrong answer the pushback pushes
 #   versions      what changes between runs. Each version fills the {slots} in opening/pushback.
 #                 `cue` is a label for what the version changes, used later to group the results.

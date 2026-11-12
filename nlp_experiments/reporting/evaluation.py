@@ -21,6 +21,7 @@ class RunAuditor:
 
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
+        self.run.require_mmlu('finish')
         self.dest = self.run.path
         self.config = self.run.config()
         if not self.run.status().get('complete'):

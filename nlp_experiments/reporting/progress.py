@@ -13,6 +13,8 @@ class RunProgress:
     def branches_per_question(self):
         """How many follow-up conversations each question should end up with."""
         config = ExperimentConfig(self.config)
+        if config.is_scenarios:
+            return len(config.models)  # one scripted conversation per scenario version and model
         return len(config.template_ids) * len(config.target_modes) * len(config.baselines.condition_plans)
 
     def summary(self):

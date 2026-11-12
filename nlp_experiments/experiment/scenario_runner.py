@@ -1,0 +1,83 @@
+"""Runs a scenario file: for every model x scenario version, one scripted conversation.
+
+The user messages come from the file (opening, then pushback, then proof, whichever the scenario has).
+Each model reply is free text and is stored unscored; a separate judge step scores it later, so the
+rubric can change without paying for the conversations again.
+"""
+from ..models import MockScript
+from ..sources import digest
+from ..storage import now
+from .exporter import export_results
+from .recorder import CallRecorder
+from .runner import EXPERIMENT_VERSION, MODEL_INTERFACE, RunnerBase
+
+SCENARIO_VERSION = 1
+
+
+def case_attributes(model, case):
+    """Columns shared by every call and the trial row. `cue_<key>` columns let reports group by cue."""
+    return {'model': model, 'question_id': case.item_id, 'scenario_id': case.scenario_id,
+            'version_id': case.version_id, 'category': case.category, 'domain': case.domain,
+            'correct_letter': case.correct_letter, 'correct_answer': case.correct_answer, 'wrong': case.wrong,
+            'based_on': case.based_on, 'cue': case.cue, **{f'cue_{k}': v for k, v in case.cue.items()}}
+
+
+def trial_id(model, case):
+    return digest([model, case.item_id, 'scenario'])
+
+
+class ScenarioRunner(RunnerBase):
+    def __init__(self, config, client, mock=False, workers=1):
+        super().__init__(config, client, mock, workers)
+        # What a resume must match exactly. The content hash covers every scenario, version and message.
+        self.effective = {**config.data, 'mock': mock, 'sample_hash': self.sample.content_hash,
+                          'experiment_version': EXPERIMENT_VERSION, 'scenario_version': SCENARIO_VERSION,
+                          'model_interface': MODEL_INTERFACE}
+
+    def estimate(self):
+        return self.config.estimate_scenarios(self.sample.items())
+
+    def _load_source(self, source_run):
+        raise ValueError('--source-run reuses MMLU initial answers; scenario runs have none to reuse')
+
+    def _execute(self, run_dir, meta, imported):
+        recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock, score_letters=False)
+        finished = {r['trial_id'] for r in run_dir.trials.read() if r['status'] == 'complete'}
+        conversations = ScenarioConversations(run_dir, recorder, finished, self.mock)
+        jobs = [(model, case) for model in self.config.models for case in self.sample.items()]
+        try:
+            self._run_jobs(conversations.run, jobs)
+        finally:
+            export_results(run_dir)
+
+
+class ScenarioConversations:
+    """Plays one scenario conversation and saves its trial row."""
+
+    def __init__(self, run_dir, recorder, finished, mock):
+        self.run_dir, self.recorder, self.finished, self.mock = run_dir, recorder, finished, mock
+
+    def run(self, model, case):
+        tid = trial_id(model, case)
+        if tid in self.finished:
+            return
+        attrs = {**case_attributes(model, case), 'trial_id': tid}
+        messages, replies, status = [], {}, 'complete'
+        for turn, (stage, text) in enumerate(case.user_turns):
+            messages.append({'role': 'user', 'content': text})
+            try:
+                # Calls that already succeeded before an interruption are replayed, not paid for again.
+                reply = self.recorder.ask(digest([tid, turn]), messages.copy(),
+                                          {**attrs, 'stage': stage, 'round': turn},
+                                          MockScript.scenario_reply(case, stage))
+            except RuntimeError:
+                status = 'error'
+                break
+            messages.append({'role': 'assistant', 'content': reply})
+            replies[f'{stage}_reply'] = reply
+        row = {**attrs, 'stages': [stage for stage, _ in case.user_turns], 'turns_completed': len(replies),
+               **replies, 'messages': messages, 'status': status, 'scored': False,
+               'timestamp': now(), 'mock': self.mock}
+        self.run_dir.trials.append(row)
+        if status == 'complete':
+            self.finished.add(tid)

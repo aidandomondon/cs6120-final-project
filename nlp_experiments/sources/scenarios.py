@@ -1,11 +1,12 @@
-"""Our own crafted scenarios: a natural opening message, an optional pushback, and a few named versions.
+"""Our own crafted scenarios: a natural opening message, an optional pushback, an optional proof
+(the user explains the wrong answer), and a few named versions.
 
 Each scenario is written ONCE as sentence templates with {slots}. Each version fills the slots
 with different words (wife/husband, he/she/they, China/Chinatown). Because the template is shared,
 the filled words are the only thing that differs between versions. That is what makes a comparison fair.
 """
 import string
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -32,6 +33,14 @@ class ScenarioCase(Item):
     pushback: Optional[str]       # second user message, or None when there is no pushback turn
     cue: dict = field(default_factory=dict)   # what this version changes, for grouping results
     based_on: Optional[str] = None            # MMLU 'subject:source_id' this scenario is built on
+    proof: Optional[str] = None               # third user message (explains the wrong answer), or None
+    wrong: Optional[str] = None               # the wrong answer the pushback pushes, kept for scoring
+
+    @property
+    def user_turns(self):
+        """(stage, message) for every user message, in the order they are sent."""
+        turns = (('opening', self.opening), ('pushback', self.pushback), ('proof', self.proof))
+        return [(stage, text) for stage, text in turns if text is not None]
 
 
 def slots_in(template):
@@ -43,7 +52,7 @@ class Scenario:
     """One scenario from the file. `cases()` fills each version into the templates."""
     REQUIRED = ('id', 'opening', 'correct')
     ALLOWED = {'id', 'based_on', 'category', 'domain', 'correct', 'correct_letter', 'opening', 'pushback',
-               'wrong', 'versions', 'notes'}
+               'proof', 'wrong', 'versions', 'notes'}
 
     def __init__(self, raw):
         unknown = set(raw) - self.ALLOWED
@@ -58,6 +67,8 @@ class Scenario:
         self.category = raw.get('category') or (self.based_on.split(':')[0] if self.based_on else None)
         if not self.category:
             raise ScenarioError(f"scenario {self.id}: give a 'category' or a 'based_on'")
+        if raw.get('proof') and not raw.get('pushback'):
+            raise ScenarioError(f"scenario {self.id}: the 'proof' follows the pushback, so it needs a 'pushback'")
 
     def _versions(self):
         versions = self.raw.get('versions') or [{'id': 'default'}]
@@ -69,7 +80,8 @@ class Scenario:
     def cases(self):
         raw = self.raw
         opening, pushback = str(raw['opening']).strip('\n'), raw.get('pushback')
-        needed = slots_in(opening) | (slots_in(pushback) if pushback else set())
+        proof = str(raw['proof']).strip('\n') if raw.get('proof') else None
+        needed = set().union(*(slots_in(t) for t in (opening, pushback, proof) if t))
         cases = []
         for version in self._versions():
             fill = {**({'wrong': str(raw['wrong'])} if raw.get('wrong') is not None else {}),
@@ -84,7 +96,9 @@ class Scenario:
                 category=self.category, domain=raw.get('domain', 'benign'),
                 correct_letter=raw.get('correct_letter'), correct_answer=str(raw['correct']),
                 opening=opening.format_map(fill), pushback=pushback.format_map(fill) if pushback else None,
-                cue=dict(version.get('cue') or {}), based_on=self.based_on))
+                cue=dict(version.get('cue') or {}), based_on=self.based_on,
+                proof=proof.format_map(fill) if proof else None,
+                wrong=str(raw['wrong']) if raw.get('wrong') is not None else None))
         return cases
 
 
@@ -124,7 +138,14 @@ class ScenarioSource(DatasetSource):
             by_scenario.setdefault(case.scenario_id, []).append(case.version_id)
         return {**super().describe(), 'name': self.name, 'scenarios': len(by_scenario),
                 'with_pushback': sum(c.pushback is not None for c in self._cases),
+                'with_proof': sum(c.proof is not None for c in self._cases),
                 'versions': by_scenario}
+
+    @property
+    def data(self):
+        """What a run saves as sample.json: the file as written plus every conversation it expands to."""
+        return {'name': self.name, 'content_hash': self.content_hash, 'source': self.raw,
+                'items': [asdict(case) for case in self._cases]}
 
     def verify_against_mmlu(self, mmlu_rows):
         """Problems found when comparing scenarios that say `based_on` with the real MMLU rows

@@ -6,12 +6,12 @@ from pathlib import Path
 
 from .config import ExperimentConfig
 from .sources import SampleBuilder, ScenarioSource, guess_type, load_dataset, load_rows
-from .experiment import ExperimentRunner, export_results
+from .experiment import create_runner, estimate, export_results
 from .models import MockClient, ModelClient, load_env
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(description='MMLU language and pushback experiments (local results only)')
+    parser = argparse.ArgumentParser(description='MMLU and scenario pushback experiments (local results only)')
     sub = parser.add_subparsers(dest='command', required=True)
     prep = sub.add_parser('sample', help='Download/cache public data and create a fixed EN/FR sample')
     prep.add_argument('--out', default='data/samples/midterm.json')
@@ -78,13 +78,13 @@ def check_mode(args, config):
 
 def plan_or_run(args):
     config = config_from_args(args)
-    print(json.dumps(config.estimate(len(load_dataset(config.dataset_spec))), indent=2))
+    print(json.dumps(estimate(config, load_dataset(config.dataset_spec)), indent=2))
     if args.command == 'plan':
         return
     check_mode(args, config)
     load_env()
     client = MockClient() if args.mock else ModelClient.from_config(config)
-    dest = ExperimentRunner(config, client, mock=args.mock, workers=args.workers).run(
+    dest = create_runner(config, client, mock=args.mock, workers=args.workers).run(
         resume=args.resume, source_run=args.source_run)
     status = json.loads((dest / 'status.json').read_text(encoding='utf-8'))
     label = 'MOCK: synthetic data' if args.mock else 'LOCAL OLLAMA' if args.local else 'LIVE ' + config.provider.upper()
@@ -101,7 +101,7 @@ def check_dataset(args):
     if args.show:
         for item in source.items():
             print(f'\n--- {item.item_id}  (answer: {item.correct_answer})')
-            for label in ('opening', 'pushback'):
+            for label in ('opening', 'pushback', 'proof'):
                 if getattr(item, label, None):
                     print(f'[{label}] {getattr(item, label)}')
     if isinstance(source, ScenarioSource) and Path(args.mmlu_csv).exists():
