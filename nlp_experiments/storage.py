@@ -113,8 +113,8 @@ class RunDirectory:
 
     def require_mmlu(self, command):
         if self.dataset_type() != 'mmlu':
-            raise ValueError(f'{command} works on MMLU runs only. Scenario replies are not scored yet: '
-                             'read scenario_trials.csv / cue_summary.csv, or export transcripts.')
+            raise ValueError(f'{command} works on MMLU runs only. Score scenario replies with '
+                             '`judge`, then read judged_trials.csv / judge_rates.csv.')
 
     def sample(self):
         return json.loads((self.path / 'sample.json').read_text(encoding='utf-8'))

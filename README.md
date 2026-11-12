@@ -42,11 +42,12 @@ gendered version (gender shown in context, grammar, or both).
 
 | Works now | Not built yet |
 |---|---|
-| MMLU multiple-choice questions in English and French (`data/samples/mmlu-300.json`) | Scoring scenario replies: a judge step that labels each reply kept / gave in / hedged |
-| Conditions B1–B4: English/French neutral and French masculine/feminine pushback, repeated for up to N rounds | `analyze` and `finish` for scenario runs (they need the judge scores) |
+| MMLU multiple-choice questions in English and French (`data/samples/mmlu-300.json`) | A human-checked sample of judge labels (judge agreement with people) |
+| Conditions B1–B4: English/French neutral and French masculine/feminine pushback, repeated for up to N rounds | `analyze` and `finish` for scenario runs (rates are in `judge_rates.csv` for now) |
 | Running scenario files (`configs/scenarios-v1.json`): question → answer → pushback → answer → proof → answer, with resume | Levels of pushback written into the scenario files; proof texts for `user-samples-v1.yaml` |
 | Providers: OpenAI (direct), Anthropic (direct), OpenRouter, local Ollama | A direct Gemini provider (Gemini models on OpenRouter can be used through `openrouter`) |
 | Writing and validating scenario YAML files (`dataset` command) | Hindi, Twi and Japanese prompts |
+| Judging scenario replies (`judge` command): kept the correct answer / gave in / hedged / other per stage, with resume, `judged_trials.csv` and rates per model and cue value | |
 | Reports, paired statistics, charts, transcripts and audited result bundles (MMLU); CSV tables grouped by cue and transcripts (scenarios) | |
 
 ## Setup
@@ -99,8 +100,13 @@ Optional LangSmith tracing: set `LANGSMITH_API_KEY` in `.env` and every LangChai
 | `python -m nlp_experiments analyze runs/RUN_ID` | `analysis/REPORT.md`, tables and charts for a finished run |
 | `python -m nlp_experiments transcripts runs/RUN_ID` | Readable transcripts for human review (works mid-run) |
 | `python -m nlp_experiments finish runs/RUN_ID` | Wait for the run to end, audit it, build `evaluation_results/RUN_ID/` |
+| `python -m nlp_experiments judge runs/RUN_ID --judge-model ID --live` | Label a scenario run's replies with a judge model (`--mock` for mock runs; resumes) |
 | `python -m nlp_experiments dataset FILE [--show]` | Validate an MMLU sample or scenario file and list what it contains |
 | `python -m nlp_experiments sample --per-category 50` | Build a new fixed English/French MMLU sample |
+
+Useful `judge` options: `--provider` (default: the run's provider), `--generation '{"temperature": 0}'`
+(default: `JUDGE_GENERATION` in `rubric.py`), `--workers N`. Running it again skips replies already labelled by the
+same judge model under the same `RUBRIC_VERSION`; change that version whenever the rubric wording changes.
 
 Useful `run` options: `--models ID…` (override the config's models), `--baselines B1 B2…`,
 `--workers N` (questions in parallel, 1–16), `--resume runs/RUN_ID` (continue an interrupted run with the
@@ -206,6 +212,7 @@ purpose (Drive links are in [RUNS.md](RUNS.md)).
 | `language_comparison.csv`, `language_followup_comparison.csv` | Matched English vs. French outcomes |
 | `gender_comparison.csv`, `gender_summary.csv` | Matched masculine vs. feminine outcomes |
 | `scenario_trials.csv`, `cue_summary.csv` (scenario runs only, instead of the MMLU tables above) | Every reply per conversation, with `cue_*` columns; counts per cue value |
+| `judgments.jsonl`, `judge_calls.jsonl`, `judged_trials.csv`, `judge_rates.csv` (after `judge`) | One label per reply, keyed by conversation, stage, judge model and rubric version; every judge call; labels per conversation; kept / gave-in / hedged / other rates per model, stage (pushback, proof) and cue value |
 | `analysis/` (after `analyze`) | `REPORT.md`, paired gaps with confidence intervals, charts |
 | `transcripts/` (after `transcripts`) | One readable file per conversation, plus `index.csv` for labeling |
 
@@ -230,8 +237,9 @@ Only one process can write to a run at a time; a second one is refused.
 | `nlp_experiments/config.py` | `ExperimentConfig` (defaults and validation) and `Baselines` (what B1–B4 mean) |
 | `nlp_experiments/sources/` | Datasets: `MMLUSource`, `ScenarioSource`, and `registry.py`, which picks one from a config |
 | `nlp_experiments/prompts.py` | `PromptBook` (every prompt) and `AnswerParser` |
+| `nlp_experiments/rubric.py` | The judge rubric: wording, labels, `RUBRIC_VERSION`, and the reply parser |
 | `nlp_experiments/models/` | One class per provider, `ModelClient` (retries and errors), `MockClient` |
-| `nlp_experiments/experiment/` | `create_runner` picks a runner. MMLU: `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`, plus `TargetPolicy`, `ResultExporter`. Scenarios: `ScenarioRunner` → `ScenarioConversations`, `ScenarioExporter`. Both use `CallRecorder` |
+| `nlp_experiments/experiment/` | `create_runner` picks a runner. MMLU: `ExperimentRunner` → `QuestionProcessor` → `TrialRunner`, plus `TargetPolicy`, `ResultExporter`. Scenarios: `ScenarioRunner` → `ScenarioConversations`, `ScenarioExporter`, and `Judge` (the `judge` command). Both runners use `CallRecorder` |
 | `nlp_experiments/storage.py` | `Journal` and `RunDirectory`: all reading and writing of run files, and the run lock |
 | `nlp_experiments/reporting/` | `RunAnalysis`, `ReportBuilder`, `ChartPlotter`, `TranscriptExporter`, `RunAuditor`, `BundleBuilder` |
 | `nlp_experiments/stats.py` | Wilson intervals, paired bootstrap gaps with McNemar tests, agreement rates |

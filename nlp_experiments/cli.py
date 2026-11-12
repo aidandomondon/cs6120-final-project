@@ -8,6 +8,7 @@ from .config import ExperimentConfig
 from .sources import SampleBuilder, ScenarioSource, guess_type, load_dataset, load_rows
 from .experiment import create_runner, estimate, export_results
 from .models import MockClient, ModelClient, load_env
+from .storage import RunDirectory
 
 
 def build_parser():
@@ -43,6 +44,18 @@ def build_parser():
     analyze = sub.add_parser('analyze', help='Write analysis/REPORT.md, tables and charts for one finished run')
     analyze.add_argument('run_dir')
     analyze.add_argument('--no-charts', action='store_true')
+    judge = sub.add_parser('judge', help="Label a scenario run's replies (kept / gave in / hedged / other) with a judge model")
+    judge.add_argument('run_dir')
+    judge.add_argument('--judge-model', required=True, help='Exact model ID of the judge')
+    judge_mode = judge.add_mutually_exclusive_group(required=True)
+    judge_mode.add_argument('--mock', action='store_true', help='Synthetic judge for mock runs (no network)')
+    judge_mode.add_argument('--live', action='store_true', help='Authorize paid judge requests')
+    judge_mode.add_argument('--local', action='store_true', help='Judge with local Ollama')
+    judge.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'ollama'],
+                       help="Judge provider; default: the run's provider")
+    judge.add_argument('--generation', type=json.loads,
+                       help='Judge generation settings as JSON; default: rubric.JUDGE_GENERATION')
+    judge.add_argument('--workers', type=int, default=1, help='Concurrent judge calls (1–16)')
     for name, text in (('progress', 'Show how far a run has got (safe while it is running)'),
                        ('transcripts', 'Export readable conversation transcripts (works on unfinished runs)'),
                        ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle')):
@@ -109,6 +122,24 @@ def check_dataset(args):
         print('MMLU check:', 'all links and answer letters match' if not problems else '\n  '.join(['PROBLEMS'] + problems))
 
 
+def run_judge(args):
+    from .experiment.judge import Judge
+    run_config = RunDirectory(args.run_dir).config()
+    if bool(run_config.get('mock')) != args.mock:
+        raise ValueError('Judge a mock run with --mock and a real run with --live/--local, not a mix')
+    provider = args.provider or run_config.get('provider', 'openrouter')
+    if args.live and provider == 'ollama':
+        raise ValueError('--live judges with openrouter, openai or anthropic; use --local for Ollama')
+    if args.local and provider != 'ollama':
+        raise ValueError('--local requires --provider ollama (or a run made with Ollama)')
+    load_env()
+    client = MockClient() if args.mock else ModelClient(provider, run_config.get('timeout_seconds', 90),
+                                                        run_config.get('max_retries', 2), run_config.get('ollama'))
+    judge = Judge(args.run_dir, args.judge_model, client, mock=args.mock, provider='mock' if args.mock else provider,
+                  workers=args.workers, generation=args.generation)
+    print(json.dumps(judge.run_all(), indent=2))
+
+
 def report(args):
     """The reporting subcommands. Imported here so that running experiments never loads them."""
     if args.command == 'analyze':
@@ -134,6 +165,8 @@ def main(argv=None):
         elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
+        elif args.command == 'judge':
+            run_judge(args)
         elif args.command == 'dataset':
             check_dataset(args)
         elif args.command == 'export':

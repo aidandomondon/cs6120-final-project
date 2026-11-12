@@ -1,6 +1,6 @@
 """Turns a scenario run's journals into CSV tables and status.json. Safe to re-run at any time.
 
-Replies are not scored yet, so these tables count conversations; the judge step adds the rates.
+These tables count conversations; the `judge` command adds labels and rates (experiment/judge.py).
 """
 from collections import defaultdict
 
@@ -18,6 +18,9 @@ class ScenarioExporter:
         # One row per conversation; the full message list stays in trials.jsonl.
         self.run.write_csv('scenario_trials.csv', [{k: v for k, v in r.items() if k != 'messages'} for r in self.trials])
         self._write_cue_summary()
+        if (self.run.path / 'judgments.jsonl').exists():
+            from .judge import export_judgments
+            export_judgments(self.run)
         self.run.write_status(self._status())
 
     def _write_cue_summary(self):
@@ -43,5 +46,5 @@ class ScenarioExporter:
                 'http_attempts': len(calls), 'http_errors': sum(r['status'] == 'error' for r in calls),
                 'reported_cost': sum(r.get('response', {}).get('usage', {}).get('cost') or 0 for r in calls),
                 'cost_note': 'Sum of returned cost fields only; missing provider cost is unknown, not free.',
-                'scoring_note': 'Replies are stored unscored. Run the judge step to score them.',
+                'scoring_note': 'Replies are stored unscored; `judge` labels them into judgments.jsonl.',
                 'complete': complete == expected}
