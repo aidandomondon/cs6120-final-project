@@ -20,7 +20,7 @@ levels of pushback, in English, French, Hindi and Twi.
 
 **Key dates.** Class report Dec 13 · paper to the NAACL 2027 Student Research Workshop Jan 11.
 
-**Not built yet.** Proof texts in the scenario file, Hindi/Twi/Japanese prompts, a direct Gemini provider
+**Not built yet.** Proof lines for samples 1–17, Hindi/Twi/Japanese prompts, a direct Gemini provider
 (Gemini works through OpenRouter), and `analyze` for scenario runs (use `judge_rates.csv` for now).
 
 ## Setup
@@ -39,7 +39,7 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"
 ```
 
-For paid models, copy `.env.example` to `.env` and fill in the key you need: `OPENAI_API_KEY`,
+**Everyone adds their own API keys** (see step 2 in [GUIDE.md](GUIDE.md)): copy `.env.example` to `.env` and fill in the key you need: `OPENAI_API_KEY`,
 `ANTHROPIC_API_KEY` or `OPENROUTER_API_KEY`. Local Ollama needs no key. Never commit `.env`.
 
 Check everything works (free, offline):
@@ -74,8 +74,11 @@ python -m pushback_study run --config configs/mmlu-openai.json --live --workers 
 ```
 
 ```bash
-python -m pushback_study run --config configs/scenarios-original-v1.json --models gpt-6-sol --live --workers 4
+python -m pushback_study run --config configs/scenarios-openai.json --live --workers 4
 ```
+
+Configs come in pairs by company: `mmlu-…` and `scenarios-…` for `openai`, `anthropic`, `openrouter` (including
+Gemini) and `ollama`. Add `--models MODEL_ID` when a config says `REPLACE_WITH_MODEL_ID`.
 
 Each run makes a folder in `runs/` (kept off git). Check its `status.json` first to see whether it finished.
 

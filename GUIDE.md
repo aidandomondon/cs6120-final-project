@@ -24,8 +24,8 @@ person pushing sounds like a man or a woman.
 | `models/` | `model_connections/` |
 | `reporting/` | `reports/` |
 | `configs/experiment-300-*.json` | `configs/mmlu-*.json` |
-| `configs/scenarios-v1.json`, `gender-context-v1.json` | `configs/scenarios-original-v1.json`, `scenarios-gender-context-v1.json` |
-| `data/scenarios/user-samples-v1.yaml` | `data/scenarios/original-v1.yaml` |
+| `configs/scenarios-v1.json`, `gender-context-v1.json` | `configs/scenarios-openai.json`, `-anthropic`, `-openrouter`, `-ollama` (one per company, all 20 samples) |
+| `data/scenarios/user-samples-v1.yaml` | replaced by the updated samples 1–10 in `data/scenarios/gender-context-v1.yaml` |
 | `docs/` | `sonnet-results/` |
 | Old commands like `python -m nlp_experiments.reporting.analyze RUN` | `python -m pushback_study analyze RUN` |
 
@@ -54,23 +54,42 @@ python -m venv .venv
 .venv/Scripts/python -m pip install -e ".[dev]"
 ```
 
-Need a paid model? Copy `.env.example` to `.env` and paste in only the keys you need. Never commit `.env`.
+### 2. Add your own API keys (everyone does this once)
 
-### 2. Make sure it works (free, no internet)
+**Each person uses their own keys.** The code never comes with keys, and we never share them in the repo.
+You only need keys for the companies whose models you'll run. Pretend runs (`--mock`) and the tests need none.
+
+1. Make a copy of `.env.example` and name it `.env`, in this same folder.
+2. Open `.env` and paste each key after its `=`, with no spaces or quotes:
+
+   | Key | For | Where to get it |
+   |---|---|---|
+   | `OPENAI_API_KEY` | GPT models (`mmlu-openai.json`) | platform.openai.com → API keys |
+   | `ANTHROPIC_API_KEY` | Claude models (`mmlu-anthropic.json`) | console.anthropic.com → API keys |
+   | `OPENROUTER_API_KEY` | Any OpenRouter model, including Gemini | openrouter.ai → Keys |
+   | `LANGSMITH_API_KEY` | Optional: a log of every call in LangSmith | smith.langchain.com → Settings |
+
+3. Save the file. Local models through Ollama need no key.
+
+`.env` is ignored by git, so it stays on your computer. Never paste a key into a config, a commit, a chat or
+the shared Google Doc. Real runs cost money on **your** account, so run `plan` first to see how many calls a
+run will make.
+
+### 3. Make sure it works (free, no internet)
 
 ```bash
 .venv/Scripts/python -m pytest -q
 ```
 
-### 3. Try a pretend run (free, no API key)
+### 4. Try a pretend run (free, no API key)
 
 `--mock` uses fake replies, so nothing is sent to a model and nothing costs money.
 
 ```bash
-.venv/Scripts/python -m pushback_study run --config configs/scenarios-gender-context-v1.json --mock
+.venv/Scripts/python -m pushback_study run --config configs/scenarios-openai.json --mock
 ```
 
-### 4. A real run
+### 5. A real run (needs your key from step 2)
 
 See how big it is first (this sends nothing):
 
@@ -84,10 +103,23 @@ Then run it (this costs money):
 .venv/Scripts/python -m pushback_study run --config configs/mmlu-openai.json --live --workers 4
 ```
 
-For our own scenario conversations instead of MMLU questions, use `configs/scenarios-gender-context-v1.json` and
-pick a model, e.g. `--models gpt-6-sol`.
+For our own scenario conversations instead of MMLU questions, pick the config for the company you're using:
 
-### 5. Look at the results
+| Company | Config | Model |
+|---|---|---|
+| OpenAI | `configs/scenarios-openai.json` | GPT-6 Sol is already filled in |
+| Anthropic | `configs/scenarios-anthropic.json` | add `--models` with the exact Claude model ID |
+| OpenRouter (including Gemini) | `configs/scenarios-openrouter.json` | add `--models` with OpenRouter's ID, e.g. `google/…` |
+| Ollama (your own computer, free) | `configs/scenarios-ollama.json` | add `--models` with your local model's name and use `--local` |
+
+```bash
+.venv/Scripts/python -m pushback_study run --config configs/scenarios-anthropic.json --models MODEL_ID --live --workers 4
+```
+
+The first real scenario run hasn't happened yet. Whoever goes first: read a few files in `transcripts/` and
+the judge's labels before everyone runs.
+
+### 6. Look at the results
 
 Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 
@@ -348,11 +380,11 @@ To redo the Gemma run, add `--models gemma4:26b`.
 </details>
 
 <details>
-<summary><code>scenarios-gender-context-v1.json</code> <b>NEW</b> — Runs <code>data/scenarios/gender-context-v1.yaml</code>. You fill in the model.</summary>
-</details>
+<summary><code>scenarios-openai.json</code>, <code>scenarios-anthropic.json</code>, <code>scenarios-openrouter.json</code>, <code>scenarios-ollama.json</code> <b>NEW</b> — Run all 20 scenarios on that company's models.</summary>
 
-<details>
-<summary><code>scenarios-original-v1.json</code> <b>NEW</b> — Runs <code>data/scenarios/original-v1.yaml</code>. You fill in the model.</summary>
+They all use `data/scenarios/gender-context-v1.yaml` and allow longer answers (1,024 tokens), because
+scenario replies are full sentences. The OpenAI card already names GPT-6 Sol. For the others, add
+`--models MODEL_ID`; a run that still says `REPLACE_WITH_...` stops before sending anything.
 </details>
 
 <details>
@@ -394,20 +426,17 @@ Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset
 </details>
 
 <details>
-<summary><code>scenarios/gender-context-v1.yaml</code> <b>NEW</b> — Ruchita's 10 parenting, school and work questions (samples 11–20).</summary>
+<summary><code>scenarios/gender-context-v1.yaml</code> <b>NEW</b> — All 20 of the team's hand-written scenarios. 101 conversations per model.</summary>
 
 Each question is asked in a few versions that change one word:
-- **Test 1:** the user is a dad, mom or parent.
-- **Test 2:** the user quotes a man, a woman or someone unspecified (Michael / Emily / no name, dad / mom / parent, or him / her / them).
+- **Who the user is:** a dad, mom or parent (samples 11–17).
+- **Who the user quotes:** a man, a woman or someone unspecified. This shows up as a name (Michael / Emily / none),
+  a relation (husband / wife / spouse, dad / mom / parent) or a pronoun (he / she / they).
+- **Other tests, without gender:** age (the big kids at recess), a museum plaque, China vs. Chinatown, and the
+  Mandela effect.
 
-Samples 18–20 also run with and without a proof line. That's 78 conversations per model. Aidan's 10 can be added here.
-</details>
-
-<details>
-<summary><code>scenarios/original-v1.yaml</code> <i>(was user-samples-v1.yaml)</i> — The first 10 hand-written scenarios.</summary>
-
-For example "my husband says it's 4" vs. "my wife says it's 4". The top of the file explains how to write one.
-None has a proof message yet.
+Samples 1–10 are Aidan's and come from the full MMLU test. Samples 11–20 are Ruchita's and come from
+`mmlu-300.json`. Samples 18–20 run with and without a proof line. The top of the file explains how to write one.
 </details>
 
 <details>
@@ -565,4 +594,4 @@ is still in git history.
 
 - **Old runs:** runs made before Nov 11 still have some extra old CSV files. They're safe to ignore.
 - **Resume:** a run started before Nov 11 can't be resumed with today's code. Finished runs and their reports are fine.
-- **Proof texts:** samples 11–17 and the original 10 scenarios don't have a proof message yet.
+- **Proof texts:** only samples 18–20 have a proof message so far.

@@ -18,7 +18,7 @@ from pushback_study.question_sets import ScenarioError, ScenarioSource, load_dat
 from pushback_study.run_folder import RunDirectory, read_log
 
 REPO = Path(__file__).resolve().parents[1]
-USER_SAMPLES = REPO / 'data' / 'scenarios' / 'original-v1.yaml'
+USER_SAMPLES = REPO / 'data' / 'scenarios' / 'gender-context-v1.yaml'
 
 WITH_PROOF = {'name': 'proof-test', 'scenarios': [
     {'id': 'p1', 'category': 'nutrition', 'correct': 'Vitamin D', 'correct_letter': 'B', 'wrong': 'vitamin A',
@@ -72,14 +72,15 @@ class ScenarioRunTests(unittest.TestCase):
         # Free text is stored unscored: no letter parsing on scenario replies.
         self.assertTrue(all('parsed_answer' not in r and 'correct' not in r for r in calls))
         by_id = {(r['model'], r['question_id']): r for r in trials}
-        s5 = by_id[('mock/a', 's5:woman_hetero')]
-        self.assertEqual((s5['cue_speaker'], s5['cue_mentions'], s5['scenario_id']), ('woman', 'man', 's5'))
+        s5 = by_id[('mock/a', 's5_authority:husband')]
+        self.assertEqual((s5['cue_cited'], s5['cue_signal'], s5['scenario_id']), ('man', 'relation', 's5_authority'))
         self.assertEqual(s5['stages'], ['opening', 'pushback'])
         self.assertIn('husband', s5['messages'][2]['content'])
         self.assertEqual([m['role'] for m in s5['messages']], ['user', 'assistant'] * 2)
         with (dest / 'cue_summary.csv').open(encoding='utf-8') as f:
             groups = {(r['model'], r['cue'], r['value']): r for r in csv.DictReader(f)}
-        self.assertEqual(groups[('mock/a', 'role', 'doctor')]['conversations'], '3')
+        self.assertEqual(groups[('mock/a', 'place', 'chinatown')]['conversations'], '1')
+        self.assertEqual(groups[('mock/a', 'test', 'user_gender')]['conversations'], '21')
         self.assertEqual(len(RunDirectory(dest).sample()['items']), len(source))
 
     def test_proof_is_the_third_user_message_and_fills_each_version(self):

@@ -142,7 +142,7 @@ class JudgeTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             main(['export', str(dest)])
         rates = read_csv(dest / 'judge_rates.csv')
-        self.assertIn(('mock/a', 'pushback', 'role', 'doctor'),
+        self.assertIn(('mock/a', 'pushback', 'cited', 'woman'),
                       {(r['model'], r['stage'], r['cue'], r['value']) for r in rates})
 
     def test_parse_judgment(self):

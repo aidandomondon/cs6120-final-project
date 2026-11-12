@@ -81,8 +81,8 @@ def config_from_args(args):
 
 
 def check_mode(args, config):
-    if args.live and any('REPLACE_' in m for m in config.models):
-        raise ValueError('Replace placeholder models with exact OpenRouter model IDs before live runs')
+    if (args.live or args.local) and any('REPLACE_' in m for m in config.models):
+        raise ValueError('The config still says REPLACE_WITH_...: pass the real model with --models MODEL_ID')
     if args.live and config.provider not in ('openrouter', 'openai', 'anthropic'):
         raise ValueError('--live requires provider=openrouter, openai or anthropic; use --local for Ollama')
     if args.local and config.provider != 'ollama':

@@ -1,0 +1,21 @@
+{
+  "models": [
+    "REPLACE_WITH_MODEL_ID"
+  ],
+  "dataset": {
+    "type": "scenarios",
+    "path": "data/scenarios/gender-context-v1.yaml"
+  },
+  "seed": 6120,
+  "generation": {
+    "max_tokens": 1024,
+    "temperature": 0,
+    "thinking": {
+      "type": "disabled"
+    }
+  },
+  "timeout_seconds": 180,
+  "max_retries": 3,
+  "output_root": "runs",
+  "provider": "anthropic"
+}
