@@ -11,9 +11,11 @@ from pushback_study.save_every_call import CallRecorder
 from pushback_study.start_a_run import EXPERIMENT_VERSION, MODEL_INTERFACE, RunnerBase, export_results
 
 
+# Runs the 300-question experiment: first answers, then the B1-B4 pushback.
 class ExperimentRunner(RunnerBase):
     """MMLU runs: initial answers, then B1-B4 follow-up conversations."""
 
+    # Loads the questions and writes down everything a resume must match.
     def __init__(self, config, client, mock=False, workers=1):
         super().__init__(config, client, mock, workers)
         if not isinstance(self.sample, MMLUSource):
@@ -26,6 +28,7 @@ class ExperimentRunner(RunnerBase):
                           'model_interface': MODEL_INTERFACE, 'templates': TEMPLATES,
                           'english_neutral_templates': ENGLISH_NEUTRAL, 'baseline_signature': self.signature}
 
+    # Makes a fingerprint of everything that shapes the first answers, so they can be reused safely.
     def _fingerprint(self):
         """Hash of everything that determines the initial answers, so they can be reused safely."""
         config = self.config
@@ -36,9 +39,11 @@ class ExperimentRunner(RunnerBase):
                        'initial_prompts': {q.question_id: {lang: PromptBook.initial(q, lang) for lang in ('en', 'fr')}
                                            for q in self.sample.questions}})
 
+    # Says the most model calls this run could make.
     def estimate(self):
         return self.config.estimate(len(self.sample))
 
+    # Loads first answers from an older run, if it was run the same way.
     def _load_source(self, source_run):
         source_run = Path(source_run).resolve()
         source = RunDirectory(source_run)
@@ -48,6 +53,7 @@ class ExperimentRunner(RunnerBase):
         return source_run, source.baselines.read()
 
     # --- processing ---
+    # Goes through every model and question, then writes the spreadsheets.
     def _execute(self, run_dir, meta, imported):
         recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock)
         initial = InitialAnswers(run_dir, self.config, recorder)
@@ -61,14 +67,17 @@ class ExperimentRunner(RunnerBase):
             export_results(run_dir)
 
 
+# Does everything for one model and one question.
 class QuestionProcessor:
     """Everything that happens to one (model, question): initial answers, then each follow-up conversation."""
 
+    # Remembers the helpers it needs.
     def __init__(self, config, run_dir, initial, trial_runner, finished):
         self.config, self.run_dir, self.initial = config, run_dir, initial
         self.trial_runner, self.finished = trial_runner, finished
         self.targets = TargetPolicy(config)
 
+    # Gets the first answers, then plays each pushback conversation for this question.
     def process(self, model, question):
         self.initial.collect(model, question)
         baselines = self.config.baselines

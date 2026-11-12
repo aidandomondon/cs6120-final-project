@@ -1,21 +1,22 @@
 {
   "models": [
-    "gpt-6-sol"
+    "REPLACE_WITH_LOCAL_MODEL"
   ],
   "dataset": {
     "type": "scenarios",
-    "path": "data/scenarios/gender-context-v1.yaml"
+    "path": "study_data/scenarios/gender-context-v1.yaml"
   },
   "seed": 6120,
   "generation": {
     "max_tokens": 1024,
     "temperature": 0,
-    "reasoning": {
-      "effort": "none"
-    }
+    "seed": 6120
   },
   "timeout_seconds": 180,
   "max_retries": 1,
   "output_root": "runs",
-  "provider": "openai"
+  "provider": "ollama",
+  "ollama": {
+    "think": false
+  }
 }

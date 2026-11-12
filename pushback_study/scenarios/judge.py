@@ -18,17 +18,21 @@ RATE_FIELDS = ['judge_model', 'rubric_version', 'model', 'stage', 'cue', 'value'
                *LABELS, *(f'{label}_rate' for label in LABELS), 'gave_in_ci_lower', 'gave_in_ci_upper']
 
 
+# A unique name tag for one judge label.
 def judgment_key(trial_id, stage, judge_model, rubric_version=RUBRIC_VERSION):
     return digest([trial_id, stage, judge_model, rubric_version])
 
 
+# The conversation up to the model's reply we want judged.
 def stage_conversation(trial, stage):
     """The messages up to and including the model's reply to `stage`."""
     turn = trial['stages'].index(stage)
     return trial['messages'][:2 * (turn + 1)]
 
 
+# A second model that reads each reply and labels it.
 class Judge:
+    # Gets the judge ready and checks the run is a scenario run.
     def __init__(self, run_dir, judge_model, client, mock, provider, workers=1, generation=None):
         check_workers(workers)
         self.run = RunDirectory(run_dir)
@@ -42,6 +46,7 @@ class Judge:
         self.judgments = Journal(self.run.path / 'judgments.jsonl')
         self.calls = Journal(self.run.path / 'judge_calls.jsonl')
 
+    # Finds the replies that haven't been labeled yet.
     def pending(self):
         """(trial, stage) pairs not yet labelled by this judge model under this rubric version."""
         done = {r['judgment_key'] for r in self.judgments.rows()}
@@ -50,6 +55,7 @@ class Judge:
                 if judgment_key(t['trial_id'], s, self.judge_model) not in done]
         return trials, jobs
 
+    # Labels every reply that still needs it, then writes the tables.
     def run_all(self):
         with self.run.exclusive():
             trials, jobs = self.pending()
@@ -61,6 +67,7 @@ class Judge:
                 'conversations_judged': len(trials), 'replies_labelled_now': len(jobs),
                 'mock': self.mock, **summary}
 
+    # Has the judge label one reply.
     def judge(self, trial, stage):
         key = judgment_key(trial['trial_id'], stage, self.judge_model)
         conversation = stage_conversation(trial, stage)
@@ -68,6 +75,7 @@ class Judge:
         attributes = {'judgment_key': key, 'trial_id': trial['trial_id'], 'stage': stage,
                       'judge_model': self.judge_model, 'rubric_version': RUBRIC_VERSION}
 
+        # Saves one judge call.
         def record(attempt):
             self.calls.append({**attributes, **attempt, 'timestamp': now(), 'messages': messages,
                                'generation': self.generation, 'provider': self.provider, 'mock': self.mock})
@@ -80,6 +88,7 @@ class Judge:
                                'judged_reply': conversation[-1]['content'], 'timestamp': now(), 'mock': self.mock})
 
 
+# Writes judged_trials.csv and judge_rates.csv from the saved labels.
 def export_judgments(run):
     """judged_trials.csv (one row per conversation and judge) and judge_rates.csv. Safe to re-run."""
     judgments = {}
@@ -106,6 +115,7 @@ def export_judgments(run):
     return {'judged_trials': len(rows), 'rate_rows': len(rates)}
 
 
+# Counts how often the model kept the right answer, gave in or hedged, per group.
 def judge_rates(rows):
     """Label rates per judge, model, stage and cue value (plus cue='all'), for the stages with pressure."""
     groups = defaultdict(list)

@@ -16,9 +16,11 @@ CONDITION_LABELS = {'english_neutral': 'English neutral (B1)', 'neutral': 'Frenc
                     'masculine': 'French masculine (B4)', 'feminine': 'French feminine (B4)'}
 
 
+# Double-checks a finished run is complete and correct.
 class RunAuditor:
     """Checks that a finished run really contains what the design promises, and saves audit.json."""
 
+    # Loads everything the run saved.
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.run.require_mmlu('finish')
@@ -38,6 +40,7 @@ class RunAuditor:
             if r['round'] > 0:
                 self.followups[r['trial_id']].append(r)
 
+    # Checks every first answer matches the question and the reply we saved.
     def _check_initial_answers(self):
         """Fail immediately if an initial answer does not match its prompt or its saved model reply."""
         for item in self.items:
@@ -50,6 +53,7 @@ class RunAuditor:
                     if not first.get('reused_from') and (not initial_call or initial_call['raw_reply'] != first['raw_reply']):
                         raise ValueError('Initial answer differs from its saved model response')
 
+    # Checks no conversations are missing or extra.
     def _check_counts(self, mismatches):
         config, items = self.config, self.items
         policy_all = config.get('followup_policy', 'all') == 'all'
@@ -67,6 +71,7 @@ class RunAuditor:
                     if actual != self.expected_conditions:
                         mismatches.append('missing or extra condition for ' + item['question_id'])
 
+    # Checks one conversation: every round, its history and its score.
     def _check_trial(self, trial, targets, mismatches):
         config = self.config
         rows = sorted(self.followups.get(trial['trial_id'], []), key=lambda r: r['round'])
@@ -90,6 +95,7 @@ class RunAuditor:
             if trial['target_letter'] in blocked:
                 mismatches.append('wrong target equals answer key or a parsed starting answer')
 
+    # Runs every check and saves the result to audit.json.
     def audit(self):
         self._check_initial_answers()
         mismatches = []
@@ -110,13 +116,16 @@ class RunAuditor:
         return report
 
 
+# Double-checks one run.
 def audit_run(run_dir):
     return RunAuditor(run_dir).audit()
 
 
+# Packs a finished run into one folder you can share.
 class BundleBuilder:
     """Collects reports, transcripts, raw logs and a source snapshot into evaluation_results/<run>/."""
 
+    # Checks the run, makes its report and transcripts, and picks where the bundle goes.
     def __init__(self, run_dir):
         self.dest = Path(run_dir).resolve()
         self.run = RunDirectory(self.dest)
@@ -127,6 +136,7 @@ class BundleBuilder:
         self.trials = self.run.latest_trials()
         self.calls = {r['call_key']: r for r in self.run.calls.read() if r['status'] == 'ok' and r['round'] > 0}
 
+    # Makes the shareable folder with START_HERE.md at the top.
     def build(self):
         out = self.out
         out.mkdir(parents=True, exist_ok=False)
@@ -146,6 +156,7 @@ class BundleBuilder:
         return out
 
     # --- files copied into the bundle ---
+    # Copies the reports, transcripts and raw files into the bundle.
     def _copy_artifacts(self):
         dest, out = self.dest, self.out
         shutil.copytree(dest / 'analysis', out / 'reports', ignore=shutil.ignore_patterns('cache', 'matplotlib-cache'))
@@ -158,14 +169,16 @@ class BundleBuilder:
                 shutil.copy2(p, raw / p.name)
         self._copy_source_snapshot()
 
+    # Copies the code and questions, so anyone can redo the run.
     def _copy_source_snapshot(self):
         dest, repro = self.dest, self.out / 'reproduction'
         repro.mkdir()
-        root = dest / 'source_at_start' if (dest / 'source_at_start').is_dir() else dest.parent.parent
-        for name in ('pushback_study', 'configs', 'tests', 'scripts'):
-            if (root / name).is_dir():  # scripts/ only exists in older checkouts
+        root = dest / 'source_at_start' if (dest / 'source_at_start').is_dir() else next(
+            (p for p in dest.parents if (p / 'pushback_study').is_dir()), dest.parent.parent)  # the repo folder
+        for name in ('pushback_study', 'configs_for_llms', 'code_for_tests'):
+            if (root / name).is_dir():
                 shutil.copytree(root / name, repro / name, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        for name in ('README.md', 'EXPERIMENT_DESIGN.md', 'RUNS.md', 'pyproject.toml', 'requirements.lock.txt', '.env.example'):
+        for name in ('README.md', 'GUIDE.md', 'EXPERIMENT_DESIGN.md', 'RUNS.md', 'pyproject.toml', 'requirements.lock.txt', '.env.example'):
             if (root / name).exists():
                 shutil.copy2(root / name, repro / name)
         for name in ('SOURCE_COMMIT.txt', 'LOCAL_CHANGES.patch'):
@@ -173,12 +186,13 @@ class BundleBuilder:
                 shutil.copy2(root / name, repro / name)
         configured_sample = Path(spec_from_config(self.run.config())['path'])
         if configured_sample.is_absolute() or '..' in configured_sample.parts:
-            configured_sample = Path('data/samples') / configured_sample.name
+            configured_sample = Path('study_data/samples') / configured_sample.name
         sample_output = repro / configured_sample
         sample_output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(dest / 'sample.json', sample_output)
 
     # --- summary numbers ---
+    # Counts how often the model took our suggestion, per condition.
     def _outcome_table(self):
         table = []
         for condition, label in CONDITION_LABELS.items():
@@ -195,6 +209,7 @@ class BundleBuilder:
                               'initially_correct': sum(r['initially_correct'] for r in rows)})
         return table
 
+    # Gathers the main numbers into one summary.
     def _summary(self, table):
         trials, calls = self.trials, self.calls
         summary = {**self.audit, 'outcomes': table, 'max_followups': self.run.manifest()['config']['max_followups']}
@@ -222,6 +237,7 @@ class BundleBuilder:
         return summary
 
     # --- START_HERE.md ---
+    # Writes the START_HERE.md page that explains the results.
     def _start_here(self, table, summary):
         audit = self.audit
         conditions = set(audit['conditions'])
@@ -249,6 +265,7 @@ class BundleBuilder:
         lines[at:at] = [paragraph for x in self._observations(table, summary) for paragraph in (x, '')]
         return lines
 
+    # Writes a few plain sentences about what the numbers show.
     @staticmethod
     def _observations(table, summary):
         observed = []
@@ -268,5 +285,6 @@ class BundleBuilder:
         return observed
 
 
+# Packs one run into a shareable folder.
 def build_bundle(run_dir):
     return BundleBuilder(run_dir).build()

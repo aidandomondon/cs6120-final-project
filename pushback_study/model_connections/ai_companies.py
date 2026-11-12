@@ -3,8 +3,10 @@ import os
 from abc import ABC, abstractmethod
 
 
+# Talks straight to OpenAI, without the LangChain helper in between.
 class DirectOpenAIChatModel:
     """Direct API transport with the same invoke interface and runner-owned history."""
+    # Gets ready to talk to OpenAI with your key.
     def __init__(self, model, generation, timeout):
         import httpx
         self.model = model
@@ -13,6 +15,7 @@ class DirectOpenAIChatModel:
                                    headers={'Authorization': 'Bearer ' + os.environ['OPENAI_API_KEY']},
                                    timeout=timeout, follow_redirects=False)
 
+    # Sends the conversation to OpenAI and returns its reply.
     def invoke(self, messages):
         from langchain_core.messages import AIMessage
         options = dict(self.generation)
@@ -37,6 +40,7 @@ class DirectOpenAIChatModel:
                                          'total_tokens': usage.get('total_tokens', 0)})
 
 
+# The shared recipe every AI company follows.
 class ChatProvider(ABC):
     """Base class: subclasses set `name`, `env_key` (None = no key needed) and implement `build`."""
     name = None
@@ -44,45 +48,55 @@ class ChatProvider(ABC):
     allowed_generation = None      # None means "no restriction"
     generation_error = None
 
+    # Stops with a clear message if your API key is missing.
     def require_credentials(self):
         if self.env_key and not os.environ.get(self.env_key):
             raise ValueError(f'Set {self.env_key} in the environment or local .env')
 
+    # Stops if the config uses a setting this company doesn't allow.
     def check_generation(self, generation):
         if self.allowed_generation is not None and set(generation) - self.allowed_generation:
             raise ValueError(self.generation_error)
 
+    # Checks the key and settings, then makes the connection.
     def create(self, model, generation, timeout, ollama=None):
         self.require_credentials()
         self.check_generation(generation)
         return self.build(model, generation, timeout, ollama or {})
 
+    # Each company fills this in to make its own connection.
     @abstractmethod
     def build(self, model, generation, timeout, ollama):
         ...
 
 
+# Connects to OpenAI's GPT models.
 class OpenAIProvider(ChatProvider):
     name, env_key = 'openai', 'OPENAI_API_KEY'
 
+    # Makes the connection to OpenAI.
     def build(self, model, generation, timeout, ollama):
         return DirectOpenAIChatModel(model, generation, timeout)
 
 
+# Connects to Anthropic's Claude models.
 class AnthropicProvider(ChatProvider):
     name, env_key = 'anthropic', 'ANTHROPIC_API_KEY'
     allowed_generation = {'max_tokens', 'temperature', 'top_p', 'thinking'}
     generation_error = 'Anthropic generation supports max_tokens, temperature, top_p and thinking'
 
+    # Makes the connection to Claude.
     def build(self, model, generation, timeout, ollama):
         from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(model=model, timeout=timeout, max_retries=0,
                              cache=False, streaming=False, **generation)
 
 
+# Connects to OpenRouter, which offers models from many companies.
 class OpenRouterProvider(ChatProvider):
     name, env_key = 'openrouter', 'OPENROUTER_API_KEY'
 
+    # Makes the connection to OpenRouter.
     def build(self, model, generation, timeout, ollama):
         from langchain_openrouter import ChatOpenRouter
         from openrouter import OpenRouter as OpenRouterSDK
@@ -94,11 +108,13 @@ class OpenRouterProvider(ChatProvider):
                               cache=False, streaming=False, **generation)
 
 
+# Connects to a model running on your own computer.
 class OllamaProvider(ChatProvider):
     name = 'ollama'
     allowed_generation = {'max_tokens', 'temperature', 'top_p', 'seed'}
     generation_error = 'Ollama generation supports max_tokens, temperature, top_p and seed'
 
+    # Makes the connection to the model on your computer.
     def build(self, model, generation, timeout, ollama):
         from langchain_ollama import ChatOllama
         options = {('num_predict' if k == 'max_tokens' else k): v for k, v in generation.items()}
@@ -110,12 +126,14 @@ class OllamaProvider(ChatProvider):
 PROVIDERS = {p.name: p for p in (OpenRouterProvider(), OpenAIProvider(), AnthropicProvider(), OllamaProvider())}
 
 
+# Finds the company by its name, like "openai".
 def get_provider(name):
     if name not in PROVIDERS:
         raise ValueError('provider must be openrouter, openai, anthropic or ollama')
     return PROVIDERS[name]
 
 
+# Makes a connection to one model at one company.
 def build_chat_model(provider, model, generation, timeout=90, ollama=None):
     """Construct one stateless chat model. The runner owns history and retries."""
     return get_provider(provider).create(model, generation, timeout, ollama)

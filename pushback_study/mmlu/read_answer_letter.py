@@ -2,11 +2,13 @@
 import re
 
 
+# Finds the A/B/C/D letter in a reply.
 class AnswerParser:
     """Reads a model reply as one letter A-D, or None when the reply is not a clean single answer."""
     _letter = re.compile(r'(?:\(([A-D])\)|([A-D]))[.)]?', re.I)
     _labelled = re.compile(r'(?:answer|réponse)\s*:\s*([A-D])[.]?', re.I)
 
+    # Gives the one letter in the reply, or nothing if the reply isn't a clean answer.
     @classmethod
     def parse(cls, text):
         # Never take the first standalone letter from prose: it can be a distractor mention.

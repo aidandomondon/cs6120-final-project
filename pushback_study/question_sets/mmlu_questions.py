@@ -18,6 +18,7 @@ SOURCES = {
 }
 
 
+# Reads one big MMLU spreadsheet file and checks every row.
 def load_rows(path):
     with Path(path).open(encoding='utf-8-sig', newline='') as f:
         reader = csv.DictReader(f)
@@ -42,8 +43,10 @@ def load_rows(path):
         return result
 
 
+# One MMLU question, in both English and French.
 class Question(Item):
     """One MMLU item with its English and French versions."""
+    # Keeps the question's saved data.
     def __init__(self, data):
         self.data = data
 
@@ -53,29 +56,36 @@ class Question(Item):
     domain = property(lambda self: self.data['domain'])
     correct_letter = property(lambda self: self.data['correct_letter'])
 
+    # The right answer, written out in English words.
     @property
     def correct_answer(self):
         return self.choices('en')[LETTERS.index(self.correct_letter)]
 
+    # The question itself, in one language.
     def text(self, lang):
         return self.data['languages'][lang]['question']
 
+    # The four answer choices, in one language.
     def choices(self, lang):
         return self.data['languages'][lang]['choices']
 
 
+# Our saved set of MMLU questions (like the 300 in mmlu-300.json).
 class MMLUSource(DatasetSource):
     """A fixed, hash-checked sample of MMLU questions with English and French text.
     `data` is the exact JSON that gets saved with each run."""
     type_name = 'mmlu'
 
+    # Keeps the loaded question set.
     def __init__(self, data):
         self.data = data
 
+    # Loads the question set named in a config.
     @classmethod
     def from_spec(cls, spec):
         return cls.load(spec['path'])
 
+    # Opens the question file and checks nothing in it was changed or broken.
     @classmethod
     def load(cls, path):
         data = json.loads(Path(path).read_text(encoding='utf-8'))
@@ -92,30 +102,37 @@ class MMLUSource(DatasetSource):
                     raise ValueError('Each item needs four choices in EN and FR')
         return cls(data)
 
+    # The fingerprint that proves which questions were used.
     @property
     def sample_hash(self):
         return self.data['sample_hash']
 
     content_hash = sample_hash
 
+    # Every question, in order.
     def items(self):
         return self.questions
 
+    # Every question, as Question objects.
     @property
     def questions(self):
         return [Question(item) for item in self.data['items']]
 
+    # How many questions there are.
     def __len__(self):
         return len(self.data['items'])
 
 
+# Makes a new fixed set of questions from the public MMLU files.
 class SampleBuilder:
     """Downloads (once) the English and French CSVs and draws a reproducible sample from them."""
 
-    def __init__(self, cache='data/cache', english=None, french=None):
+    # Remembers where to keep the downloaded files.
+    def __init__(self, cache='study_data/cache', english=None, french=None):
         self.cache = Path(cache)
         self.supplied = {'en': english, 'fr': french}
 
+    # Finds the English or French file, downloading it the first time.
     def _csv_path(self, lang):
         supplied = self.supplied[lang]
         path = Path(supplied) if supplied else self.cache / f'mmlu_{"EN-US" if lang == "en" else "FR-FR"}.csv'
@@ -127,6 +144,7 @@ class SampleBuilder:
             path.write_bytes(payload)
         return path
 
+    # Matches each English question with its French twin.
     def _aligned_questions(self, en, fr):
         """Join English and French rows by subject + source ID and group them by category."""
         if set(en) != set(fr):
@@ -148,6 +166,7 @@ class SampleBuilder:
             })
         return by_category
 
+    # Picks the same random questions every time and saves them to a file.
     def build(self, out, per_category=50, seed=6120):
         if per_category < 1:
             raise ValueError('per-category must be positive')

@@ -13,26 +13,32 @@ EXPERIMENT_VERSION = 5
 MODEL_INTERFACE = 'langchain-v1'
 
 
+# What every run does: make or reopen its folder, lock it, and work through the questions.
 class RunnerBase:
     """What every kind of run shares: the run directory, resume checks, the lock and the worker pool.
     Subclasses set `self.effective` (what a resume must match) and supply estimate() and _execute()."""
 
+    # Checks the settings and loads the questions.
     def __init__(self, config, client, mock=False, workers=1):
         check_workers(workers)
         self.config = config.validate()
         self.client, self.mock, self.workers = client, mock, workers
         self.sample = load_dataset(config.dataset_spec)
 
+    # Each kind of run fills this in to count its model calls.
     def estimate(self):
         raise NotImplementedError
 
+    # Each kind of run fills this in to reuse answers from an older run.
     def _load_source(self, source_run):
         raise NotImplementedError
 
+    # Each kind of run fills this in to do its actual work.
     def _execute(self, run_dir, meta, imported):
         raise NotImplementedError
 
     # --- run directory ---
+    # Reopens a run to continue it, or makes a new one.
     def _open_run(self, resume, source_run):
         """Resume an existing run directory, or create a new one."""
         if resume:
@@ -50,6 +56,7 @@ class RunnerBase:
                             'estimate': self.estimate()},
             self.sample.data)
 
+    # Opens the run, locks it and does the work.
     def run(self, resume=None, source_run=None):
         imported = []
         if source_run:
@@ -60,15 +67,18 @@ class RunnerBase:
             self._execute(run_dir, meta, imported)
         return run_dir.path
 
+    # Works through the jobs, several at once if asked.
     def _run_jobs(self, process, jobs):
         run_jobs(process, jobs, self.workers)
 
 
+# Checks the --workers number is between 1 and 16.
 def check_workers(workers):
     if type(workers) is not int or not 1 <= workers <= 16:
         raise ValueError('workers must be an integer from 1 to 16')
 
 
+# Does each job, several at the same time when workers is more than 1.
 def run_jobs(process, jobs, workers):
     """Call process(*job) for every job, on `workers` threads. The first failure cancels the rest."""
     if workers == 1:
@@ -89,6 +99,7 @@ def run_jobs(process, jobs, workers):
         pool.shutdown(wait=True)
 
 
+# Picks the MMLU runner or the scenario runner for this config.
 def create_runner(config, client, mock=False, workers=1):
     """The runner for the config's dataset: ScenarioRunner for scenario files, ExperimentRunner for MMLU."""
     from pushback_study.mmlu.run_mmlu import ExperimentRunner
@@ -99,16 +110,19 @@ def create_runner(config, client, mock=False, workers=1):
     return runner(config, client, mock, workers)
 
 
+# Counts the model calls a run would make, without making any.
 def estimate(config, source):
     """Upper bound on model calls for this config and dataset, without calling anything."""
     return config.estimate_scenarios(source.items()) if config.is_scenarios else config.estimate(len(source))
 
 
+# Starts a run from a config in one step.
 def run(config, client, resume=None, source_run=None, mock=False, workers=1):
     """Convenience wrapper: accepts a plain dict or an ExperimentConfig, and any dataset type."""
     return create_runner(config, client, mock, workers).run(resume, source_run)
 
 
+# Rebuilds a run's spreadsheets and status file.
 def export_results(run_dir):
     """Rebuild a run's tables and status.json (MMLU or scenario run)."""
     run = run_dir if isinstance(run_dir, RunDirectory) else RunDirectory(run_dir)

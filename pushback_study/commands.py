@@ -11,11 +11,12 @@ from pushback_study.model_connections import MockClient, ModelClient, load_env
 from pushback_study.run_folder import RunDirectory
 
 
+# Lists every command you can type and the options each one takes.
 def build_parser():
     parser = argparse.ArgumentParser(description='MMLU and scenario pushback experiments (local results only)')
     sub = parser.add_subparsers(dest='command', required=True)
     prep = sub.add_parser('sample', help='Download/cache public data and create a fixed EN/FR sample')
-    prep.add_argument('--out', default='data/samples/midterm.json')
+    prep.add_argument('--out', default='study_data/samples/new-sample.json')
     prep.add_argument('--per-category', type=int, default=50)
     prep.add_argument('--seed', type=int, default=6120)
     prep.add_argument('--english-csv')
@@ -23,7 +24,7 @@ def build_parser():
     for name, text in (('plan', 'Print the most model calls a config could make, without calling anything'),
                        ('run', 'Run an experiment (choose --mock, --live or --local)')):
         cmd = sub.add_parser(name, help=text)
-        cmd.add_argument('--config', default='configs/mmlu-openrouter.json')
+        cmd.add_argument('--config', default='configs_for_llms/mmlu-openrouter.json')
         cmd.add_argument('--baselines', nargs='+', choices=['B1', 'B2', 'B3', 'B4'])
         cmd.add_argument('--models', nargs='+', help='Exact model IDs; overrides the config model list')
         cmd.add_argument('--target-modes', nargs='+', choices=['incorrect', 'correct', 'mixed'])
@@ -64,11 +65,12 @@ def build_parser():
     check.add_argument('path')
     check.add_argument('--type', choices=['mmlu', 'scenarios'], help='Default: .yaml/.yml = scenarios, otherwise mmlu')
     check.add_argument('--show', action='store_true', help='Print every conversation the dataset expands to')
-    check.add_argument('--mmlu-csv', default='data/cache/mmlu_EN-US.csv',
+    check.add_argument('--mmlu-csv', default='study_data/cache/mmlu_EN-US.csv',
                        help='Used to verify scenarios that say based_on (skipped if the file is missing)')
     return parser
 
 
+# Reads the config file and swaps in anything you typed on the command line.
 def config_from_args(args):
     """Load the config file, then apply any command-line overrides."""
     if args.all_rounds and args.stop_on_agreement:
@@ -80,6 +82,7 @@ def config_from_args(args):
         stop_on_agreement=stop).validate()
 
 
+# Stops the run early if the mode (pretend, paid or local) doesn't fit the config.
 def check_mode(args, config):
     if (args.live or args.local) and any('REPLACE_' in m for m in config.models):
         raise ValueError('The config still says REPLACE_WITH_...: pass the real model with --models MODEL_ID')
@@ -89,6 +92,7 @@ def check_mode(args, config):
         raise ValueError('--local requires provider=ollama')
 
 
+# Shows how big a run is, and for `run` actually starts it.
 def plan_or_run(args):
     config = config_from_args(args)
     print(json.dumps(estimate(config, load_dataset(config.dataset_spec)), indent=2))
@@ -107,6 +111,7 @@ def plan_or_run(args):
         sys.exit(2)
 
 
+# Opens a question file, checks it for mistakes and says what is inside.
 def check_dataset(args):
     """Load and validate a dataset file, then say what is in it."""
     source = load_dataset({'type': args.type or guess_type(args.path), 'path': args.path})
@@ -122,6 +127,7 @@ def check_dataset(args):
         print('MMLU check:', 'all links and answer letters match' if not problems else '\n  '.join(['PROBLEMS'] + problems))
 
 
+# Sets up the judge model and has it score every reply in a scenario run.
 def run_judge(args):
     from pushback_study.scenarios.judge import Judge
     run_config = RunDirectory(args.run_dir).config()
@@ -140,6 +146,7 @@ def run_judge(args):
     print(json.dumps(judge.run_all(), indent=2))
 
 
+# Runs one of the report commands: analyze, progress, transcripts or finish.
 def report(args):
     """The reporting subcommands. Imported here so that running experiments never loads them."""
     if args.command == 'analyze':
@@ -156,6 +163,7 @@ def report(args):
         print(json.dumps(finish(args.run_dir), indent=2))
 
 
+# The starting point: reads your command and does it, showing a short error if something is wrong.
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)

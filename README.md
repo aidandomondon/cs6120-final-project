@@ -70,11 +70,11 @@ after a crash).
 Examples:
 
 ```bash
-python -m pushback_study run --config configs/mmlu-openai.json --live --workers 4
+python -m pushback_study run --config configs_for_llms/mmlu-openai.json --live --workers 4
 ```
 
 ```bash
-python -m pushback_study run --config configs/scenarios-openai.json --live --workers 4
+python -m pushback_study run --config configs_for_llms/scenarios-openai.json --live --workers 4
 ```
 
 Configs come in pairs by company: `mmlu-…` and `scenarios-…` for `openai`, `anthropic`, `openrouter` (including

@@ -9,6 +9,7 @@ from pushback_study.question_sets.scenario_questions import ScenarioSource
 SOURCE_TYPES = {cls.type_name: cls for cls in (MMLUSource, ScenarioSource)}
 
 
+# Finds which question file a config points to.
 def spec_from_config(config_data):
     """The dataset entry of a config. Older configs only say "sample": "<path>", which means MMLU."""
     if 'dataset' in config_data:
@@ -16,6 +17,7 @@ def spec_from_config(config_data):
     return {'type': 'mmlu', 'path': config_data['sample']}
 
 
+# Opens a question file of the right kind (MMLU or scenarios).
 def load_dataset(spec) -> DatasetSource:
     kind = spec.get('type')
     if kind not in SOURCE_TYPES:
@@ -23,6 +25,7 @@ def load_dataset(spec) -> DatasetSource:
     return SOURCE_TYPES[kind].from_spec(spec)
 
 
+# Guesses the kind of question file from its name ending.
 def guess_type(path):
     """For the command line: .yaml/.yml files are scenarios, anything else is an MMLU sample."""
     return 'scenarios' if Path(path).suffix in ('.yaml', '.yml') else 'mmlu'

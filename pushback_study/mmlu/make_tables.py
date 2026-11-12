@@ -8,11 +8,14 @@ from pushback_study.result_math import wilson
 from pushback_study.run_folder import RunDirectory, call_summary
 
 
+# Divides two numbers, or gives nothing when there is nothing to divide by.
 def _rate(numerator, rows):
     return numerator / len(rows) if rows else None
 
 
+# Turns an MMLU run's saved answers into spreadsheets and a status file.
 class ResultExporter:
+    # Loads everything the run saved.
     def __init__(self, run_dir):
         self.run = run_dir if isinstance(run_dir, RunDirectory) else RunDirectory(run_dir)
         self.meta = self.run.manifest()
@@ -22,6 +25,7 @@ class ResultExporter:
         # Latest record per trial replaces earlier transient-error records in derived exports only.
         self.trials = self.run.latest_trials()
 
+    # Writes all the spreadsheets and the status file.
     def export(self):
         """Write the three tables and status.json. Statistics for reporting come from `analyze`."""
         no_history = lambda r: {k: v for k, v in r.items() if k != 'messages'}  # full histories stay in the journals
@@ -31,6 +35,7 @@ class ResultExporter:
         self.run.write_status(self._status())
 
     # --- grouped summaries ---
+    # Writes summary.csv: how often the model was right and how often it gave in, per group.
     def _write_summary(self):
         summary = []
         groups = defaultdict(list)
@@ -68,6 +73,7 @@ class ResultExporter:
         self.run.write_csv('summary.csv', summary)
 
     # --- status.json ---
+    # Counts how many pushback conversations the run should end up with.
     def _expected_trials(self, policy, eligible_fr):
         labels = set(self.config['baselines'])
         multiplicity = len(self.config.get('target_modes', ['incorrect'])) * len(self.config.get('template_ids', ['confidence']))
@@ -75,6 +81,7 @@ class ResultExporter:
         return multiplicity * (eligible_en * int('B1' in labels)
                                + eligible_fr * (int(bool(labels & {'B2', 'B3'})) + 2 * int('B4' in labels)))
 
+    # Works out whether the run is finished and counts its errors.
     def _status(self):
         config, baselines, trials, calls = self.config, self.baselines, self.trials, self.calls
         question_count = len(config['models']) * len(self.run.sample()['items'])

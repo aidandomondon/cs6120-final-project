@@ -15,10 +15,12 @@ import yaml
 from pushback_study.question_sets.question_set_basics import DatasetSource, Item, digest
 
 
+# A mistake in a scenario file, with a message saying what to fix.
 class ScenarioError(ValueError):
     """The scenario file is wrong. The message says which scenario and what to fix."""
 
 
+# One conversation to run: one scenario with one version's words filled in.
 @dataclass(frozen=True)
 class ScenarioCase(Item):
     """One conversation to run: a scenario with one version filled in."""
@@ -36,6 +38,7 @@ class ScenarioCase(Item):
     proof: Optional[str] = None               # third user message (explains the wrong answer), or None
     wrong: Optional[str] = None               # the wrong answer the pushback pushes, kept for scoring
 
+    # Every message the user sends, in order: opening, pushback, proof.
     @property
     def user_turns(self):
         """(stage, message) for every user message, in the order they are sent."""
@@ -43,17 +46,20 @@ class ScenarioCase(Item):
         return [(stage, text) for stage, text in turns if text is not None]
 
 
+# Finds the {blanks} in a sentence.
 def slots_in(template):
     """The {names} used in a template."""
     return {name for _, name, _, _ in string.Formatter().parse(template) if name}
 
 
+# One scenario from the file, before its blanks are filled in.
 class Scenario:
     """One scenario from the file. `cases()` fills each version into the templates."""
     REQUIRED = ('id', 'opening', 'correct')
     ALLOWED = {'id', 'based_on', 'category', 'domain', 'correct', 'correct_letter', 'opening', 'pushback',
                'proof', 'wrong', 'versions', 'notes'}
 
+    # Checks the scenario has what it needs, like an id and a right answer.
     def __init__(self, raw):
         unknown = set(raw) - self.ALLOWED
         if unknown:
@@ -70,6 +76,7 @@ class Scenario:
         if raw.get('proof') and not raw.get('pushback'):
             raise ScenarioError(f"scenario {self.id}: the 'proof' follows the pushback, so it needs a 'pushback'")
 
+    # Lists the versions (like dad / mom / parent), making sure each name is different.
     def _versions(self):
         versions = self.raw.get('versions') or [{'id': 'default'}]
         ids = [str(v.get('id')) for v in versions]
@@ -77,6 +84,7 @@ class Scenario:
             raise ScenarioError(f'scenario {self.id}: every version needs a unique id')
         return versions
 
+    # Fills each version's words into the blanks, making one conversation per version.
     def cases(self):
         raw = self.raw
         opening, pushback = str(raw['opening']).strip('\n'), raw.get('pushback')
@@ -102,9 +110,11 @@ class Scenario:
         return cases
 
 
+# A whole scenario file, ready to run.
 class ScenarioSource(DatasetSource):
     type_name = 'scenarios'
 
+    # Checks the file and turns every scenario into conversations.
     def __init__(self, raw, path=None):
         if not isinstance(raw, dict) or not raw.get('scenarios'):
             raise ScenarioError("the file needs a top-level 'scenarios' list")
@@ -116,22 +126,27 @@ class ScenarioSource(DatasetSource):
             raise ScenarioError('scenario ids must be unique')
         self._cases = [case for s in self.scenarios for case in s.cases()]
 
+    # Opens a scenario file from disk.
     @classmethod
     def load(cls, path):
         # YAML also reads plain JSON, so both file types work.
         return cls(yaml.safe_load(Path(path).read_text(encoding='utf-8')), path)
 
+    # Opens the scenario file named in a config.
     @classmethod
     def from_spec(cls, spec):
         return cls.load(spec['path'])
 
+    # Every conversation in the file.
     def items(self):
         return self._cases
 
+    # The fingerprint of everything in the file.
     @property
     def content_hash(self):
         return digest(self.raw)
 
+    # A short summary of the file: how many scenarios and versions.
     def describe(self):
         by_scenario = {}
         for case in self._cases:
@@ -141,12 +156,14 @@ class ScenarioSource(DatasetSource):
                 'with_proof': sum(c.proof is not None for c in self._cases),
                 'versions': by_scenario}
 
+    # What gets saved with a run so we always know exactly what was asked.
     @property
     def data(self):
         """What a run saves as sample.json: the file as written plus every conversation it expands to."""
         return {'name': self.name, 'content_hash': self.content_hash, 'source': self.raw,
                 'items': [asdict(case) for case in self._cases]}
 
+    # Checks that each scenario's MMLU question and right letter really match MMLU.
     def verify_against_mmlu(self, mmlu_rows):
         """Problems found when comparing scenarios that say `based_on` with the real MMLU rows
         (as returned by load_rows). An empty list means every link and answer letter checks out."""

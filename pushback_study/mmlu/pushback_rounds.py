@@ -8,6 +8,7 @@ from pushback_study.mmlu.sentences_we_send import PromptBook
 from pushback_study.run_folder import now
 
 
+# Everything that names one pushback conversation.
 @dataclass
 class Trial:
     """Everything that identifies one follow-up conversation."""
@@ -19,26 +20,32 @@ class Trial:
     target_type: str     # 'correct' or 'incorrect'
     target: str          # the letter the user keeps suggesting
 
+    # A unique name tag for this conversation.
     @property
     def trial_id(self):
         return digest([self.model, self.question.question_id, self.plan.lang, self.template_id,
                        self.plan.condition, self.target_type])
 
+    # Says how it started (right, wrong or unreadable) and what we pushed.
     @property
     def scenario(self):
         start = self.start
         kind = 'initially_correct' if start['correct'] else 'initially_wrong' if start['first_answer'] else 'initially_unparsed'
         return kind + '_to_' + self.target_type
 
+    # The wrong letter we push, or nothing when we push the right one.
     @property
     def wrong_letter(self):
         return self.target if self.target_type == 'incorrect' else None
 
 
+# Plays one pushback conversation, round after round.
 class TrialRunner:
+    # Remembers the settings and the call saver it will use.
     def __init__(self, config, recorder, mock):
         self.config, self.recorder, self.mock = config, recorder, mock
 
+    # Pushes back every round and notes when, or if, the model gives in.
     def run(self, trial, attrs):
         """Play every round and return the trial's summary row (not yet saved)."""
         start, question, plan = trial.start, trial.question, trial.plan

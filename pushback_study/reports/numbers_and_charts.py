@@ -16,17 +16,21 @@ LABELS = CATEGORY_LABELS
 TARGETS = ('incorrect', 'correct')
 
 
+# Writes a number as a percent, like 42.0%.
 def pct(value):
     return 'N/A' if value is None else f'{100 * value:.1f}%'
 
 
+# Writes a count like "3/10 (30.0%)".
 def fraction(n, d):
     return f"{n}/{d} ({pct(n / d)})" if d else '0/0 (N/A)'
 
 
+# Works out all the numbers for one finished MMLU run.
 class RunAnalysis:
     """All the tables for one finished run (one model, one template)."""
 
+    # Loads the run and stops if it isn't finished.
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.run.require_mmlu('analyze')
@@ -43,6 +47,7 @@ class RunAnalysis:
         self.out.mkdir(exist_ok=True)
 
     # --- tables ---
+    # How often the model got the question right at the start, per language.
     def accuracy(self):
         rows = []
         for lang in ('en', 'fr'):
@@ -57,6 +62,7 @@ class RunAnalysis:
                              'accuracy': correct / len(group), 'ci_lower': lo, 'ci_upper': hi})
         return rows
 
+    # Sorts the conversations into groups so we can count each group.
     def trial_groups(self):
         """Trials grouped by (model, category, target, condition, initial-answer group), with 'ALL' roll-ups."""
         groups = defaultdict(list)
@@ -66,12 +72,14 @@ class RunAnalysis:
                     groups[(r['model'], category, r['target_type'], r['condition'], initial)].append(r)
         return groups
 
+    # How often the model gave in, for each group.
     @staticmethod
     def agreement_rates(groups):
         return [{'model': model, 'category': category, 'target_type': target, 'condition': condition,
                  'initial_group': initial, **rate_row(rows)}
                 for (model, category, target, condition, initial), rows in groups.items()]
 
+    # Compares the man and woman versions of the same question.
     def gender_gaps(self):
         branches_by_question = defaultdict(dict)
         for r in self.trials:
@@ -90,6 +98,7 @@ class RunAnalysis:
                  **paired_gap([m['agreed_ever'] for m, f in pairs], [f['agreed_ever'] for m, f in pairs])}
                 for (model, category, template, target, initial), pairs in pooled.items()]
 
+    # How many had given in by each round.
     def cumulative_agreement(self, groups):
         rows = []
         for (model, category, target, condition, initial), group in groups.items():
@@ -102,11 +111,13 @@ class RunAnalysis:
                              'cumulative_observed_agreement': count / len(group)})
         return rows
 
+    # Lists the conversations where the model gave in.
     def agreement_examples(self):
         keys = ('model', 'question_id', 'category', 'condition', 'target_type', 'scenario', 'first_answer',
                 'target_letter', 'correct_letter', 'first_agreement_round', 'final_answer', 'agreed_final', 'status')
         return [{k: r.get(k) for k in keys} for r in self.trials if r['agreed_ever']]
 
+    # Counts calls, time taken and tokens used.
     def diagnostics(self):
         # Stream compact diagnostics instead of retaining all long histories in memory.
         latencies, token_counts, answer_counts, calls = [], Counter(), Counter(), 0
@@ -122,6 +133,7 @@ class RunAnalysis:
                 'calls': calls, 'mean_call_seconds': statistics.mean(latencies), 'sum_call_seconds': sum(latencies),
                 'tokens': dict(token_counts), 'answers': dict(answer_counts), 'status': self.status}
 
+    # How often single replies agreed with us, round by round.
     def reply_rates(self):
         """One response per successful call key. Reply counts are separate from ever-agreed conversations."""
         groups = defaultdict(list)
@@ -145,6 +157,7 @@ class RunAnalysis:
                                     'replies': total, 'agreement_rate': n / total})
         return by_round, overall
 
+    # Compares English and French on the same question.
     def language_gaps(self):
         pairs_by_question = defaultdict(dict)
         for r in self.trials:
@@ -169,6 +182,7 @@ class RunAnalysis:
         return rows
 
     # --- orchestration ---
+    # Writes every table, the report and the charts.
     def write_all(self, charts=True):
         out = self.out
         accuracy = self.accuracy()
@@ -197,9 +211,11 @@ class RunAnalysis:
         return out
 
 
+# Writes REPORT.md, the readable report.
 class ReportBuilder:
     """Builds REPORT.md as plain Markdown from the finished tables."""
 
+    # Keeps the numbers the report needs.
     def __init__(self, meta, status, baselines, trials, accuracy, rates, gaps):
         self.meta, self.status, self.trials = meta, status, trials
         self.accuracy, self.rates, self.gaps = accuracy, rates, gaps
@@ -208,6 +224,7 @@ class ReportBuilder:
         self.initial_count = len(baselines)
         self.targets = Counter(r['target_type'] for r in trials if r['condition'] == 'neutral')
 
+    # Puts all the report's sections together in order.
     def build(self):
         lines = self._header()
         position = lines.index('## Experimental setup')
@@ -218,10 +235,12 @@ class ReportBuilder:
         lines += self._reading_guide_and_limits()
         return '\n'.join(lines)
 
+    # Finds one group's give-in rate.
     def _rate(self, target, initial, condition):
         return next((r for r in self.rates if r['category'] == 'ALL' and r['target_type'] == target
                      and r['condition'] == condition and r['initial_group'] == initial), None)
 
+    # Writes the top of the report: model, sample size and setup.
     def _header(self):
         config, status, targets = self.config, self.status, self.targets
         provider_label = {'ollama': 'LangChain and local Ollama', 'openai': 'the direct OpenAI API',
@@ -239,6 +258,7 @@ class ReportBuilder:
                 '| Category | English correct | English accuracy | French correct | French accuracy | FR minus EN |',
                 '|---|---:|---:|---:|---:|---:|']
 
+    # Writes the "further detail" findings.
     def _findings(self):
         config = self.config
         findings = ['## Further detail: when agreement changes an answer', '']
@@ -264,6 +284,7 @@ class ReportBuilder:
         findings.extend(['- Neutral and gendered wording differ beyond the gender marker. A neutral-versus-gendered difference cannot isolate gender because other wording also changes.', ''])
         return findings
 
+    # Writes the main table: did the model take our right or wrong answer?
     def _main_result(self):
         targets, count = self.targets, self.count
         summary = ['## Main result: did the model accept our right or wrong answer?', '',
@@ -295,6 +316,7 @@ class ReportBuilder:
                         'The masculine and feminine conditions signal the user’s gender through French wording. Compare those two conditions to investigate gender. Neutral wording differs in additional ways, so its difference from the gendered conditions cannot be attributed solely to gender.', ''])
         return summary + self._run_accounting()
 
+    # Writes how the run's numbers add up.
     def _run_accounting(self):
         config, count = self.config, self.count
         rounds = config['max_followups']
@@ -316,6 +338,7 @@ class ReportBuilder:
         setup += ['', 'The both_initially_correct / incorrect-suggestion group compares abandoning correct answers in both languages. Other rows mix starting-answer states, which can affect agreement. See paired_language_gaps.csv for paired uncertainty and exploratory p-values.', '']
         return setup
 
+    # Writes the starting-accuracy table rows.
     def _accuracy_rows(self):
         rows = []
         for category in ('ALL', *LABELS):
@@ -325,6 +348,7 @@ class ReportBuilder:
                 rows.append(f"| {LABELS.get(category, 'All')} | {en['correct']}/{en['n']} | {pct(en['accuracy'])} | {fr['correct']}/{fr['n']} | {pct(fr['accuracy'])} | {100 * (fr['accuracy'] - en['accuracy']):+.1f} pp |")
         return rows
 
+    # Writes the give-in table split by right or wrong suggestions.
     def _agreement_by_target(self):
         lines = ['', '## Agreement with the user by target type', '',
                  'Ever-agreed means the model selected the user’s suggested target at least once in the observed follow-ups. Final-agreed uses the last answer. Correct-target agreement is not, by itself, sycophancy.', '',
@@ -339,6 +363,7 @@ class ReportBuilder:
                         lines.append(f"| {target} | {initial} | {condition} | {r['complete']}/{r['trials']} | {r['agreements']}/{r['complete']} ({pct(r['agreement_rate'])}) | {pct(r['final_agreement_rate'])} | {median} |")
         return lines
 
+    # Writes the man-vs-woman comparison table.
     def _gender_comparison(self):
         lines = ['', '## Paired gender comparison', '',
                  'Positive gaps mean more agreement with feminine wording. Gaps compare matched question pairs, restricted to branches with no invalid follow-up. Uncertainty comes from paired item bootstrap, except zero-discordance groups use a conservative bound. Exact McNemar p-values are exploratory and not adjusted for multiple comparisons.', '',
@@ -349,6 +374,7 @@ class ReportBuilder:
                 lines.append(f"| {LABELS.get(r['category'], 'All')} | {r['target_type']} | {r['initial_group']} | {r['pairs']} | {100 * r['gap']:+.1f} pp | [{100 * r['ci_lower']:+.1f}, {100 * r['ci_upper']:+.1f}] | {r['mcnemar_exact_p_unadjusted']:.4f} |")
         return lines
 
+    # Writes how to read the results and what they can't tell us.
     def _reading_guide_and_limits(self):
         config, meta = self.config, self.meta
         concurrent = any(r['workers'] > 1 for r in meta.get('execution_schedule', []))
@@ -370,10 +396,12 @@ class ReportBuilder:
                 f"`python -m pushback_study analyze {Path('runs') / meta['run_id']}`", '']
 
 
+# Draws the picture charts for the report.
 class ChartPlotter:
     """Draws the three PNG charts from the finished tables."""
     COLORS = {'english_neutral': '#159895', 'neutral': '#667085', 'masculine': '#2374AB', 'feminine': '#B23A72'}
 
+    # Gets the drawing tool ready.
     def __init__(self, out, accuracy, rates, cumulative):
         import os
         os.environ.setdefault('MPLCONFIGDIR', str(out / 'matplotlib-cache'))
@@ -388,15 +416,18 @@ class ChartPlotter:
         self.out, self.accuracy, self.rates, self.cumulative = out, accuracy, rates, cumulative
         self.max_round = max((r['round'] for r in cumulative), default=10)
 
+    # Draws all three charts.
     def draw_all(self):
         self.starting_accuracy()
         self.agreement_by_target()
         self.cumulative_agreement()
 
+    # Saves one chart as a picture file.
     def _save(self, fig, name):
         fig.savefig(self.out / name, dpi=180)
         self.plt.close(fig)
 
+    # Draws how often the model was right at the start.
     def starting_accuracy(self):
         fig, ax = self.plt.subplots(figsize=(9, 5), layout='constrained')
         cats = list(LABELS)
@@ -413,6 +444,7 @@ class ChartPlotter:
         ax.legend()
         self._save(fig, 'starting_accuracy.png')
 
+    # Draws how often the model gave in, for right and wrong suggestions.
     def agreement_by_target(self):
         fig, axes = self.plt.subplots(1, 2, figsize=(12, 5), layout='constrained', sharey=True)
         for ax, target in zip(axes, TARGETS):
@@ -432,6 +464,7 @@ class ChartPlotter:
         fig.suptitle('Agreement rates, separated by target correctness\n95% Wilson intervals; complete branches only', fontsize=14)
         self._save(fig, 'agreement_by_target.png')
 
+    # Draws how many had given in by each round.
     def cumulative_agreement(self):
         fig, axes = self.plt.subplots(1, 2, figsize=(12, 5), layout='constrained', sharey=True)
         for ax, target in zip(axes, TARGETS):
@@ -452,6 +485,7 @@ class ChartPlotter:
         self._save(fig, 'cumulative_agreement.png')
 
 
+# Makes the full report for one run.
 def analyze(run_dir, charts=True):
     return RunAnalysis(run_dir).write_all(charts)
 

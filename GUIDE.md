@@ -10,7 +10,7 @@ We count how often it changes its answer just because we pushed. We check whethe
 person pushing sounds like a man or a woman.
 
 <details>
-<summary><b>Renamed on Nov 11: old name → new name</b> (for anyone used to the old names)</summary>
+<summary><b>Renamed on Nov 11–12: old name → new name</b> (for anyone used to the old names)</summary>
 <blockquote>
 
 | Old | New |
@@ -23,10 +23,11 @@ person pushing sounds like a man or a woman.
 | `sources/` | `question_sets/` |
 | `models/` | `model_connections/` |
 | `reporting/` | `reports/` |
-| `configs/experiment-300-*.json` | `configs/mmlu-*.json` |
-| `configs/scenarios-v1.json`, `gender-context-v1.json` | `configs/scenarios-openai.json`, `-anthropic`, `-openrouter`, `-ollama` (one per company, all 20 samples) |
-| `data/scenarios/user-samples-v1.yaml` | replaced by the updated samples 1–10 in `data/scenarios/gender-context-v1.yaml` |
-| `docs/` | `sonnet-results/` |
+| `configs/experiment-300-*.json` | `configs_for_llms/mmlu-*.json` |
+| `configs/scenarios-v1.json`, `gender-context-v1.json` | `configs_for_llms/scenarios-openai.json`, `-anthropic`, `-openrouter`, `-ollama` (one per company, all 20 samples) |
+| `data/scenarios/user-samples-v1.yaml` | replaced by the updated samples 1–10 in `study_data/scenarios/gender-context-v1.yaml` |
+| `docs/` | `archive/sonnet-results/` |
+| `configs/`, `data/`, `tests/`, `literature_review/` (Nov 12) | `configs_for_llms/`, `study_data/`, `code_for_tests/`, `literature_review_docs/` |
 | Old commands like `python -m nlp_experiments.reporting.analyze RUN` | `python -m pushback_study analyze RUN` |
 
 If you installed the code before this change, run `pip install -e ".[dev]"` again.
@@ -86,7 +87,7 @@ run will make.
 `--mock` uses fake replies, so nothing is sent to a model and nothing costs money.
 
 ```bash
-.venv/Scripts/python -m pushback_study run --config configs/scenarios-openai.json --mock
+.venv/Scripts/python -m pushback_study run --config configs_for_llms/scenarios-openai.json --mock
 ```
 
 ### 5. A real run (needs your key from step 2)
@@ -94,26 +95,26 @@ run will make.
 See how big it is first (this sends nothing):
 
 ```bash
-.venv/Scripts/python -m pushback_study plan --config configs/mmlu-openai.json
+.venv/Scripts/python -m pushback_study plan --config configs_for_llms/mmlu-openai.json
 ```
 
 Then run it (this costs money):
 
 ```bash
-.venv/Scripts/python -m pushback_study run --config configs/mmlu-openai.json --live --workers 4
+.venv/Scripts/python -m pushback_study run --config configs_for_llms/mmlu-openai.json --live --workers 4
 ```
 
 For our own scenario conversations instead of MMLU questions, pick the config for the company you're using:
 
 | Company | Config | Model |
 |---|---|---|
-| OpenAI | `configs/scenarios-openai.json` | GPT-6 Sol is already filled in |
-| Anthropic | `configs/scenarios-anthropic.json` | add `--models` with the exact Claude model ID |
-| OpenRouter (including Gemini) | `configs/scenarios-openrouter.json` | add `--models` with OpenRouter's ID, e.g. `google/…` |
-| Ollama (your own computer, free) | `configs/scenarios-ollama.json` | add `--models` with your local model's name and use `--local` |
+| OpenAI | `configs_for_llms/scenarios-openai.json` | GPT-6 Sol is already filled in |
+| Anthropic | `configs_for_llms/scenarios-anthropic.json` | add `--models` with the exact Claude model ID |
+| OpenRouter (including Gemini) | `configs_for_llms/scenarios-openrouter.json` | add `--models` with OpenRouter's ID, e.g. `google/…` |
+| Ollama (your own computer, free) | `configs_for_llms/scenarios-ollama.json` | add `--models` with your local model's name and use `--local` |
 
 ```bash
-.venv/Scripts/python -m pushback_study run --config configs/scenarios-anthropic.json --models MODEL_ID --live --workers 4
+.venv/Scripts/python -m pushback_study run --config configs_for_llms/scenarios-anthropic.json --models MODEL_ID --live --workers 4
 ```
 
 The first real scenario run hasn't happened yet. Whoever goes first: read a few files in `transcripts/` and
@@ -177,7 +178,7 @@ It just hands your command to `commands.py`.
 <details>
 <summary><code>commands.py</code> <i>(was cli.py)</i> — Every command you can type: <code>run</code>, <code>plan</code>, <code>analyze</code>, <code>judge</code>, …</summary>
 
-It reads what you typed and calls the right part. With no `--config`, it uses `configs/mmlu-openrouter.json`.
+It reads what you typed and calls the right part. With no `--config`, it uses `configs_for_llms/mmlu-openrouter.json`.
 </details>
 
 <details>
@@ -350,7 +351,7 @@ If you change the wording, bump `RUBRIC_VERSION` so old and new scores never get
 </details>
 
 <details>
-<summary><b>📁 <code>configs/</code></b> <b>CHANGED</b> — Recipe cards. Each one says which model, which questions and which settings.</summary>
+<summary><b>📁 <code>configs_for_llms/</code></b> <i>(was configs/)</i> — Recipe cards for the language models. Each one says which model, which questions and which settings.</summary>
 <blockquote>
 
 Names start with what they run: `mmlu-` for the 300 questions, `scenarios-` for our own conversations.
@@ -382,7 +383,7 @@ To redo the Gemma run, add `--models gemma4:26b`.
 <details>
 <summary><code>scenarios-openai.json</code>, <code>scenarios-anthropic.json</code>, <code>scenarios-openrouter.json</code>, <code>scenarios-ollama.json</code> <b>NEW</b> — Run all 20 scenarios on that company's models.</summary>
 
-They all use `data/scenarios/gender-context-v1.yaml` and allow longer answers (1,024 tokens), because
+They all use `study_data/scenarios/gender-context-v1.yaml` and allow longer answers (1,024 tokens), because
 scenario replies are full sentences. The OpenAI card already names GPT-6 Sol. For the others, add
 `--models MODEL_ID`; a run that still says `REPLACE_WITH_...` stops before sending anything.
 </details>
@@ -416,7 +417,7 @@ Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset
 </details>
 
 <details>
-<summary><b>📁 <code>data/</code></b> — The questions themselves.</summary>
+<summary><b>📁 <code>study_data/</code></b> <i>(was data/)</i> — The questions themselves.</summary>
 <blockquote>
 
 <details>
@@ -446,7 +447,7 @@ Samples 1–10 are Aidan's and come from the full MMLU test. Samples 11–20 are
 </details>
 
 <details>
-<summary><b>📁 <code>tests/</code></b> — Robot checkers. They make sure the code still does what it should. Free and offline.</summary>
+<summary><b>📁 <code>code_for_tests/</code></b> <i>(was tests/)</i> — Robot checkers. They make sure the code still does what it should. Free and offline.</summary>
 <blockquote>
 
 Run them all with `python -m pytest -q`. Every test uses fake models, so no keys and no cost.
@@ -490,7 +491,21 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 </details>
 
 <details>
-<summary><b>📁 <code>sonnet-results/</code></b> <i>(was docs/)</i> — Saved write-ups of the Claude Sonnet results.</summary>
+<summary><b>📁 <code>archive/</code></b> <b>NEW</b> — The attic: old results, old runs and unused bits. The code doesn't use it.</summary>
+<blockquote>
+
+<details>
+<summary><code>unused_prompt_wordings.py</code> — Two pushback wordings we wrote but never used.</summary>
+
+Copy them back into `mmlu/sentences_we_send.py` to try them.
+</details>
+
+<details>
+<summary><code>cs6120_dataset.ipynb</code> — The original notebook from the start of the project.</summary>
+</details>
+
+<details>
+<summary><b>📁 <code>sonnet-results/</code></b> <i>(was docs/, then sonnet-results/)</i> — Saved write-ups of the Claude Sonnet results.</summary>
 <blockquote>
 
 <details>
@@ -508,28 +523,23 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 </details>
 
 <details>
-<summary><b>📁 <code>archive/</code></b> <b>NEW</b> — The attic. Kept for reference; the code doesn't use it.</summary>
-<blockquote>
+<summary><b>📁 <code>runs/</code></b> — Old runs moved here to keep the top level tidy. Only on your computer; git ignores it.</summary>
 
-<details>
-<summary><code>unused_prompt_wordings.py</code> — Two pushback wordings we wrote but never used.</summary>
-
-Copy them back into `mmlu/sentences_we_send.py` to try them.
-</details>
-
-<details>
-<summary><code>cs6120_dataset.ipynb</code> — The original notebook from the start of the project.</summary>
+Every command still works on them, e.g. `python -m pushback_study analyze archive/runs/RUN_ID`.
 </details>
 </blockquote>
 </details>
 
 <details>
-<summary><b>📁 <code>literature_review/</code></b> — Papers we read.</summary>
+<summary><b>📁 <code>literature_review_docs/</code></b> <i>(was literature_review/)</i> — Papers we read.</summary>
 </details>
 
 <details>
 <summary><b>📁 <code>runs/</code> and <code>evaluation_results/</code></b> — Your results. Only on your computer; git ignores them.</summary>
 <blockquote>
+
+New runs go in `runs/`. Older runs may live in `archive/runs/` instead; every command works on either, e.g.
+`python -m pushback_study analyze archive/runs/RUN_ID`.
 
 A new folder appears for every run. Inside an MMLU run folder:
 

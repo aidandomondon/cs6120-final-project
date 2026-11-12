@@ -59,7 +59,7 @@ class ScenarioTests(unittest.TestCase):
         self.assertNotEqual(source().content_hash, source(other).content_hash)
 
     def test_the_real_samples_file_loads_and_matches_mmlu_when_cached(self):
-        path = Path(__file__).parent.parent / 'data/scenarios/gender-context-v1.yaml'
+        path = Path(__file__).parent.parent / 'study_data/scenarios/gender-context-v1.yaml'
         loaded = ScenarioSource.load(path)
         self.assertEqual((len(loaded.scenarios), len(loaded)), (36, 101))
         cache = path.parent.parent / 'cache/mmlu_EN-US.csv'

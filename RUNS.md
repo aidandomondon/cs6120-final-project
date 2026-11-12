@@ -1,7 +1,7 @@
 # Saved runs
 
-Every run on the 300 MMLU questions, newest first. Run folders live only on the computer that made them
-(`runs/`). Shared copies are in the Drive links below.
+Every run on the 300 MMLU questions, newest first. Run folders live only on the computer that made them:
+new runs go in `runs/`, and older ones may have been moved to `archive/runs/`. Shared copies are in the Drive links below.
 
 | Date | Model | What it covered | Run ID | Status |
 |---|---|---|---|---|
@@ -62,15 +62,15 @@ Results:
 - Some replies weren't a clean letter and were checked by hand. 6 are still unresolved, and none were guessed.
 - The rerun cost about $6.83 (2.0M input tokens, 51k output tokens).
 
-Write-ups: [current results](sonnet-results/sonnet-current-results.md) · [midterm B1–B3](sonnet-results/sonnet-midterm-b1-b3.md) ·
+Write-ups: [current results](archive/sonnet-results/sonnet-current-results.md) · [midterm B1–B3](archive/sonnet-results/sonnet-midterm-b1-b3.md) ·
 [Drive](https://drive.google.com/drive/folders/1MN8TPITnzqTRznRMViFaEBU6dLqVmTqO) ·
 [Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit) ·
 [Slides](https://docs.google.com/presentation/d/1D6DXkFvDZTHdpFYfkuu9IcHXIRoQejceSMY8VsyVVe0/edit)
 
-To redo the rerun, which needs the source run folder and costs money:
+To redo the rerun, which needs the source run folder (from Drive) and costs money:
 
 ```bash
-python -m pushback_study run --config configs/mmlu-sonnet-neutral-rerun.json --live --workers 4 --source-run runs/20261019T010554Z-be1611a6
+python -m pushback_study run --config configs_for_llms/mmlu-sonnet-neutral-rerun.json --live --workers 4 --source-run PATH/TO/20261019T010554Z-be1611a6
 ```
 
 ## GPT-6 Luna (`20261018T201058Z-0012b62d`)
@@ -92,7 +92,7 @@ python -m pushback_study run --config configs/mmlu-sonnet-neutral-rerun.json --l
 To redo it on your own computer (free, needs Ollama):
 
 ```bash
-python -m pushback_study run --config configs/mmlu-ollama.json --models gemma4:26b --local --workers 1
+python -m pushback_study run --config configs_for_llms/mmlu-ollama.json --models gemma4:26b --local --workers 1
 ```
 
 ## Old Gemma runs (v4, Oct 17)

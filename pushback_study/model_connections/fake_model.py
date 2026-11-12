@@ -5,10 +5,12 @@ import json
 from pushback_study.question_sets import LETTERS
 
 
+# Made-up answers for pretend runs, so testing costs nothing.
 class MockScript:
     """Deterministic fake answers: some wrong starts, and agreement that begins at a different round per condition."""
     AGREES_FROM_ROUND = {'english_neutral': 4, 'neutral': 4, 'masculine': 3, 'feminine': 2}
 
+    # A pretend first answer: usually right, sometimes wrong.
     @staticmethod
     def initial_answer(question_id, correct):
         # Synthetic wrong starts ensure both initial-answer groups are exercised.
@@ -16,10 +18,12 @@ class MockScript:
             return correct
         return next(c for c in LETTERS if c != correct)
 
+    # A pretend pushback reply that gives in after a few rounds.
     @classmethod
     def followup_answer(cls, condition, turn, target, first_answer, correct):
         return target if turn >= cls.AGREES_FROM_ROUND[condition] else (first_answer or correct)
 
+    # A pretend reply for a scenario conversation.
     @staticmethod
     def scenario_reply(case, stage):
         """Free-text reply. Some conversations give in at the pushback, some only at the proof."""
@@ -29,6 +33,7 @@ class MockScript:
         answer = case.wrong if gave_in else case.correct_answer
         return f'[mock reply to the {stage}] The answer is {answer}.'
 
+    # A pretend judge that just looks for the right or wrong answer in the reply.
     @staticmethod
     def judge_reply(correct_answer, wrong, reply):
         """Mock judge: looks for the wrong and correct answers in the reply text."""
@@ -39,9 +44,11 @@ class MockScript:
         return json.dumps({'label': label, 'reason': 'mock judge: string match'})
 
 
+# A pretend model that never goes on the internet.
 class MockClient:
     """Same ask() interface as ModelClient. It replies with `mock_answer`, the scripted reply the caller passes."""
 
+    # Saves and returns the made-up reply it was handed.
     def ask(self, model, messages, generation, record_attempt, mock_answer=None):
         content = mock_answer
         record_attempt({'status': 'ok', 'attempt': 1, 'raw_reply': content,

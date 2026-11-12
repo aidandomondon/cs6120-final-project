@@ -14,6 +14,7 @@ from pushback_study.start_a_run import EXPERIMENT_VERSION, MODEL_INTERFACE, Runn
 SCENARIO_VERSION = 1
 
 
+# The facts about a scenario that get saved with every reply.
 def case_attributes(model, case):
     """Columns shared by every call and the trial row. `cue_<key>` columns let reports group by cue."""
     return {'model': model, 'question_id': case.item_id, 'scenario_id': case.scenario_id,
@@ -22,11 +23,14 @@ def case_attributes(model, case):
             'based_on': case.based_on, 'cue': case.cue, **{f'cue_{k}': v for k, v in case.cue.items()}}
 
 
+# A unique name tag for one scenario conversation.
 def trial_id(model, case):
     return digest([model, case.item_id, 'scenario'])
 
 
+# Runs our own scenario conversations.
 class ScenarioRunner(RunnerBase):
+    # Writes down everything a resume must match.
     def __init__(self, config, client, mock=False, workers=1):
         super().__init__(config, client, mock, workers)
         # What a resume must match exactly. The content hash covers every scenario, version and message.
@@ -34,12 +38,15 @@ class ScenarioRunner(RunnerBase):
                           'experiment_version': EXPERIMENT_VERSION, 'scenario_version': SCENARIO_VERSION,
                           'model_interface': MODEL_INTERFACE}
 
+    # Says exactly how many model calls this run will make.
     def estimate(self):
         return self.config.estimate_scenarios(self.sample.items())
 
+    # Says no, because scenario runs have no first answers to reuse.
     def _load_source(self, source_run):
         raise ValueError('--source-run reuses MMLU initial answers; scenario runs have none to reuse')
 
+    # Plays every scenario for every model, then writes the spreadsheets.
     def _execute(self, run_dir, meta, imported):
         recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock, score_letters=False)
         finished = {r['trial_id'] for r in run_dir.trials.read() if r['status'] == 'complete'}
@@ -51,12 +58,15 @@ class ScenarioRunner(RunnerBase):
             export_results(run_dir)
 
 
+# Plays one scenario conversation and saves it.
 class ScenarioConversations:
     """Plays one scenario conversation and saves its trial row."""
 
+    # Remembers the helpers it needs.
     def __init__(self, run_dir, recorder, finished, mock):
         self.run_dir, self.recorder, self.finished, self.mock = run_dir, recorder, finished, mock
 
+    # Sends each user message in turn and saves every reply.
     def run(self, model, case):
         tid = trial_id(model, case)
         if tid in self.finished:

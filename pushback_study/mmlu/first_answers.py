@@ -6,21 +6,26 @@ from pushback_study.mmlu.sentences_we_send import PromptBook
 from pushback_study.run_folder import now
 
 
+# The basic facts about a question that get saved with every answer.
 def question_attributes(model, question):
     return {'model': model, 'question_id': question.question_id, 'category': question.category,
             'domain': question.domain, 'correct_letter': question.correct_letter}
 
 
+# Keeps every first answer the model gave, before anyone pushed back.
 class InitialAnswers:
     """The initial answers collected so far, keyed by (model, question_id, lang)."""
 
+    # Loads the first answers this run already saved.
     def __init__(self, run_dir, config, recorder):
         self.run_dir, self.config, self.recorder = run_dir, config, recorder
         self.rows = {(r['model'], r['question_id'], r['lang']): r for r in run_dir.baselines.read()}
 
+    # Finds the first answer for one model, question and language.
     def get(self, model, question_id, lang):
         return self.rows.get((model, question_id, lang))
 
+    # Copies good first answers from an older run so we don't pay for them twice.
     def reuse(self, imported_rows, source_run):
         """Copy compatible successful answers from an earlier run instead of asking again."""
         baselines = self.config.baselines
@@ -32,6 +37,7 @@ class InitialAnswers:
                 self.rows[key] = copied
                 self.run_dir.baselines.append(copied)
 
+    # Asks the model any question it hasn't answered yet, in each language.
     def collect(self, model, question):
         """Ask for any missing initial answer. A failed call leaves a gap that a resume can fill."""
         attrs = question_attributes(model, question)

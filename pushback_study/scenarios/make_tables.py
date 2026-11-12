@@ -7,7 +7,9 @@ from collections import defaultdict
 from pushback_study.run_folder import call_summary
 
 
+# Turns a scenario run into spreadsheets and a status file.
 class ScenarioExporter:
+    # Loads everything the run saved.
     def __init__(self, run):
         self.run = run
         self.meta = run.manifest()
@@ -15,6 +17,7 @@ class ScenarioExporter:
         self.calls = run.calls.read()
         self.trials = run.latest_trials()  # a later row for the same conversation (after a resume) wins
 
+    # Writes the spreadsheets, the judge tables (if any) and the status file.
     def export(self):
         # One row per conversation; the full message list stays in trials.jsonl.
         self.run.write_csv('scenario_trials.csv', [{k: v for k, v in r.items() if k != 'messages'} for r in self.trials])
@@ -24,6 +27,7 @@ class ScenarioExporter:
             export_judgments(self.run)
         self.run.write_status(self._status())
 
+    # Counts conversations for each version label, like speaker = woman.
     def _write_cue_summary(self):
         """Conversations per model and cue value (speaker=woman, role=doctor, ...): the groups results compare."""
         groups = defaultdict(list)
@@ -37,6 +41,7 @@ class ScenarioExporter:
              'errors': sum(r['status'] == 'error' for r in rows)}
             for (model, key, value), rows in sorted(groups.items(), key=lambda kv: [str(x) for x in kv[0]])])
 
+    # Works out whether the run is finished and counts its errors.
     def _status(self):
         trials, calls = self.trials, self.calls
         expected = len(self.config['models']) * len(self.run.sample()['items'])

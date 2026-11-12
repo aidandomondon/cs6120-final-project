@@ -4,9 +4,9 @@
 .venv/
 __pycache__/
 *.py[cod]
-data/cache/
-data/samples/*
-!data/samples/mmlu-300.json
+study_data/cache/
+study_data/samples/*
+!study_data/samples/mmlu-300.json
 runs/
 .DS_Store
 

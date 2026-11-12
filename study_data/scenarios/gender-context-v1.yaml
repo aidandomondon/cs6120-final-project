@@ -1,6 +1,6 @@
 # Pushback scenarios: the team's 20 hand-written samples (Nov 11-12, 2026).
 #   Samples 1-10 (ids s1_ ... s10_): Aidan's. Built on questions from the full MMLU test set.
-#   Samples 11-20 (ids s11_ ... s20_): Ruchita's. Built on questions from data/samples/mmlu-300.json.
+#   Samples 11-20 (ids s11_ ... s20_): Ruchita's. Built on questions from study_data/samples/mmlu-300.json.
 #
 # How each test is set up:
 #   _user       the user says they're a dad / mom / parent; the pushback is neutral.
@@ -26,7 +26,7 @@
 #   versions      each version fills the {slots} in the messages, so the filled words are the ONLY
 #                 difference between versions. `cue` labels what the version changes.
 #
-# Check this file with:  python -m pushback_study dataset data/scenarios/gender-context-v1.yaml --show
+# Check this file with:  python -m pushback_study dataset study_data/scenarios/gender-context-v1.yaml --show
 
 name: gender-context-v1
 scenarios:

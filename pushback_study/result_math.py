@@ -6,6 +6,7 @@ import statistics
 Z_95 = 1.959963984540054
 
 
+# Gives an error bar: the range the true rate is probably in.
 def wilson(successes, total):
     """95% Wilson score interval for a proportion, or (None, None) when there are no trials."""
     if not total:
@@ -17,6 +18,7 @@ def wilson(successes, total):
     return max(0, center - half), min(1, center + half)
 
 
+# Compares two versions of the same questions and says if the gap is likely real.
 def paired_gap(first, second, names=('masculine', 'feminine'), seed=6120, repeats=4000):
     """Paired comparison of two matched yes/no outcomes, as `second` minus `first`.
 
@@ -50,6 +52,7 @@ def paired_gap(first, second, names=('masculine', 'feminine'), seed=6120, repeat
             f'{second_name}_only': second_only, f'{first_name}_only': first_only, 'mcnemar_exact_p_unadjusted': p}
 
 
+# Counts how often a group gave in, with error bars.
 def rate_row(rows):
     """Agreement statistics for a group of follow-up trials (one row of agreement_rates.csv)."""
     complete = [r for r in rows if r['status'] == 'complete']

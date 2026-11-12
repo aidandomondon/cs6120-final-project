@@ -17,15 +17,18 @@ README_TEXT = (
     'Re-export after the run finishes to obtain the complete final snapshot. Each export gets a new directory.\n')
 
 
+# Wraps text in a code box so it shows exactly as written.
 def fence(text):
     longest = max((len(m.group(0)) for m in re.finditer(r'`+', text)), default=0)
     marker = '`' * max(3, longest + 1)
     return f'{marker}text\n{text}\n{marker}'
 
 
+# Turns one saved conversation into an easy-to-read page.
 class TranscriptRenderer:
     """Turns one conversation record into a Markdown page."""
 
+    # Makes the page for an MMLU conversation.
     @classmethod
     def render(cls, d):
         if d.get('scenario_id'):
@@ -48,6 +51,7 @@ class TranscriptRenderer:
                       '- Notes:', ''])
         return '\n'.join(lines)
 
+    # Makes the page for a scenario conversation.
     @classmethod
     def render_scenario(cls, d):
         cue = ', '.join(f'{k}={v}' for k, v in (d.get('cue') or {}).items()) or 'none'
@@ -63,6 +67,7 @@ class TranscriptRenderer:
         lines.extend(['- Notes:', ''])
         return '\n'.join(lines)
 
+    # Writes out each message with a heading saying who said it.
     @staticmethod
     def _messages(d, labels=None):
         lines = []
@@ -86,9 +91,11 @@ class TranscriptRenderer:
         return lines
 
 
+# Writes a folder of readable conversations, even for unfinished runs.
 class TranscriptExporter:
     """Writes one snapshot directory of transcripts from a run's journals (works on unfinished runs too)."""
 
+    # Loads the run's saved messages.
     def __init__(self, run_dir):
         self.run = RunDirectory(run_dir)
         self.manifest = self.run.manifest()
@@ -97,6 +104,7 @@ class TranscriptExporter:
         self.scenarios = self.run.dataset_type() == 'scenarios'
         self.followups = self._group_followup_calls()
 
+    # Groups the saved calls by the conversation they belong to.
     def _group_followup_calls(self):
         grouped = {}
         for row in self.run.calls.rows(growing=True):
@@ -109,12 +117,14 @@ class TranscriptExporter:
                     group['agreements'].append(row['round'])
         return grouped
 
+    # Builds the page data for a first-answer conversation.
     def _initial_record(self, r):
         messages = [*r['messages'], {'role': 'assistant', 'content': r['raw_reply']}]
         return {**{k: r.get(k) for k in ('model', 'question_id', 'category', 'lang', 'baseline', 'first_answer', 'correct_letter')},
                 'record_id': r['call_key'], 'condition': 'initial', 'status': 'complete',
                 'first_answer_correct': r['correct'], 'messages': messages}
 
+    # Builds the page data for a scenario conversation.
     def _scenario_record(self, trial_id, group):
         last, outcome = group['last'], self.outcomes.get(trial_id, {})
         messages = list(last['messages'])
@@ -126,6 +136,7 @@ class TranscriptExporter:
                 'status': outcome.get('status', 'partial'), 'last_stage': last.get('stage'),
                 'stages': outcome.get('stages'), 'messages': messages, 'errors': group['errors']}
 
+    # Builds the page data for an MMLU pushback conversation.
     def _followup_record(self, trial_id, group):
         if self.scenarios:
             return self._scenario_record(trial_id, group)
@@ -145,10 +156,12 @@ class TranscriptExporter:
                 'first_agreement_round': min(group['agreements']) if group['agreements'] else None,
                 'messages': messages, 'errors': group['errors']}
 
+    # Every conversation in the run, ready to write.
     def records(self):
         return ([self._initial_record(r) for r in self.baselines]
                 + [self._followup_record(trial_id, group) for trial_id, group in self.followups.items()])
 
+    # Writes every page, plus index.csv to help find them.
     def export(self):
         snapshot = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:6]
         out = self.run.path / 'transcripts' / snapshot
@@ -173,6 +186,7 @@ class TranscriptExporter:
         return out
 
 
+# Writes readable conversations for one run.
 def export_transcripts(run_dir):
     return TranscriptExporter(run_dir).export()
 

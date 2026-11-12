@@ -13,6 +13,7 @@ RETRYABLE_ERROR_NAMES = ('ConnectError', 'ReadError', 'ReadTimeout', 'ConnectTim
 SECRET_PREFIXES = ('OPENROUTER_API_KEY=', 'OPENAI_API_KEY=', 'ANTHROPIC_API_KEY=', 'LANGSMITH_')
 
 
+# Reads your API keys from the .env file.
 def load_env(path='.env'):
     """Copy known keys from a local .env file into the environment (real environment variables win)."""
     if not Path(path).exists():
@@ -23,10 +24,12 @@ def load_env(path='.env'):
             os.environ.setdefault(name, value.strip().strip('\"\''))
 
 
+# An error that means stop the whole run, like a wrong key.
 class FatalAPIError(ValueError):
     """A configuration/authentication failure that should stop a run."""
 
 
+# Pulls the plain words out of the model's reply.
 def response_text(message):
     """Extract final text without counting reasoning blocks as an answer."""
     if isinstance(message.content, str):
@@ -38,6 +41,7 @@ def response_text(message):
     raise ValueError('LangChain response has no supported text content')
 
 
+# Saves the reply's details (model name, tokens used) the same way for every company.
 def normalize_response(message, requested_model):
     metadata = message.response_metadata or {}
     usage = message.usage_metadata or {}
@@ -52,9 +56,11 @@ def normalize_response(message, requested_model):
             'langchain_message': message.model_dump(mode='json')}
 
 
+# Decides what to do when a call fails: stop, or try again.
 class ErrorPolicy:
     """Decides whether a failed call is fatal, worth retrying, or neither."""
 
+    # Finds the error number (like 404) inside an error.
     @staticmethod
     def status_code(exc):
         code = getattr(exc, 'status_code', None)
@@ -62,10 +68,12 @@ class ErrorPolicy:
             code = getattr(getattr(exc, 'response', None), 'status_code', None)
         return code
 
+    # Says whether this error should stop the whole run.
     @staticmethod
     def is_fatal(code):
         return code in FATAL_STATUS_CODES
 
+    # Says whether trying again might work, like after a hiccup in the internet.
     @staticmethod
     def is_retryable(exc, code):
         return (code in (408, 429) or (isinstance(code, int) and code >= 500)
@@ -73,9 +81,11 @@ class ErrorPolicy:
                 or type(exc).__name__ in RETRYABLE_ERROR_NAMES)
 
 
+# The one way we talk to any real model, with retries and a record of every try.
 class ModelClient:
     """Shared ask() interface across supported model providers."""
 
+    # Remembers which company to use and checks your key is there.
     def __init__(self, provider, timeout=90, retries=2, ollama=None):
         self.provider, self.timeout, self.retries = provider, timeout, retries
         self.ollama = ollama or {}
@@ -85,10 +95,12 @@ class ModelClient:
             PROVIDERS[provider].require_credentials()
         self.interface = 'openai_direct' if provider == 'openai' else 'langchain'
 
+    # Makes a client using the settings in a config.
     @classmethod
     def from_config(cls, config):
         return cls(config.provider, config.timeout_seconds, config.max_retries, config.ollama)
 
+    # Makes the model connection once and reuses it after that.
     def _chat_model(self, model, generation):
         key = json.dumps({'model': model, 'generation': generation}, sort_keys=True)
         with self._model_lock:
@@ -99,6 +111,7 @@ class ModelClient:
                     raise ValueError('Install the project dependencies: python -m pip install -e .') from None
             return self.models[key]
 
+    # Sends one conversation and returns the reply, trying again if it fails.
     def ask(self, model, messages, generation, record_attempt, mock_answer=None):
         """Send one conversation and return the reply text. `mock_answer` is only used by MockClient."""
         llm = self._chat_model(model, generation)
@@ -118,6 +131,7 @@ class ModelClient:
                             'model_interface': self.interface})
             return text
 
+    # Writes down a failed try, then decides whether to stop or try again.
     def _handle_failure(self, exc, attempt, started, record_attempt):
         """Log the failed attempt, then raise unless the call should be retried."""
         # Provider exceptions may include credentials/headers in their text. Save

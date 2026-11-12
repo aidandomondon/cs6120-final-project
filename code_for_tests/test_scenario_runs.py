@@ -18,7 +18,7 @@ from pushback_study.question_sets import ScenarioError, ScenarioSource, load_dat
 from pushback_study.run_folder import RunDirectory, read_log
 
 REPO = Path(__file__).resolve().parents[1]
-USER_SAMPLES = REPO / 'data' / 'scenarios' / 'gender-context-v1.yaml'
+USER_SAMPLES = REPO / 'study_data' / 'scenarios' / 'gender-context-v1.yaml'
 
 WITH_PROOF = {'name': 'proof-test', 'scenarios': [
     {'id': 'p1', 'category': 'nutrition', 'correct': 'Vitamin D', 'correct_letter': 'B', 'wrong': 'vitamin A',
