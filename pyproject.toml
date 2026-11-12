@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cs6120-experiments"
 version = "0.1.0"
-description = "Paired MMLU pressure experiments with pluggable hosted and local models"
+description = "Does a language model give in when a user pushes back? MMLU and scenario experiments"
 requires-python = ">=3.10"
 dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9", "httpx==0.28.1", "langchain-anthropic==1.7.6", "PyYAML>=6.0", "filelock==4.2.9"]
 
@@ -14,7 +14,7 @@ analysis = ["matplotlib"]
 dev = ["pytest"]
 
 [project.scripts]
-cs6120 = "nlp_experiments.cli:main"
+cs6120 = "pushback_study.commands:main"
 
 [tool.setuptools.packages.find]
-include = ["nlp_experiments*"]
+include = ["pushback_study*"]

@@ -5,15 +5,14 @@ import io
 import json
 import tempfile
 import unittest
-from collections import Counter
 from pathlib import Path
 
-from nlp_experiments.cli import main
-from nlp_experiments.experiment import run
-from nlp_experiments.experiment.judge import Judge, judgment_key
-from nlp_experiments.models import MockClient
-from nlp_experiments.rubric import LABELS, RUBRIC_VERSION, UNPARSED, judge_messages, parse_judgment
-from nlp_experiments.storage import read_log
+from pushback_study.commands import main
+from pushback_study.start_a_run import run
+from pushback_study.scenarios.judge import Judge, judgment_key
+from pushback_study.model_connections import MockClient
+from pushback_study.scenarios.judge_instructions import (LABELS, RUBRIC_VERSION, UNPARSED, judge_messages, parse_judgment)
+from pushback_study.run_folder import read_log
 
 from test_scenario_runs import USER_SAMPLES, WITH_PROOF, FailingOnStage
 
@@ -25,11 +24,11 @@ class FailingJudge(MockClient):
         super().__init__()
         self.limit, self.calls = limit, 0
 
-    def ask(self, model, messages, generation, record_attempt):
+    def ask(self, model, messages, generation, record_attempt, mock_answer=None):
         if self.limit is not None and self.calls >= self.limit:
             raise RuntimeError('simulated judge outage')
         self.calls += 1
-        return super().ask(model, messages, generation, record_attempt)
+        return super().ask(model, messages, generation, record_attempt, mock_answer)
 
 
 def read_csv(path):

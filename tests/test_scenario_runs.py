@@ -6,17 +6,19 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from nlp_experiments.config import ExperimentConfig
-from nlp_experiments.experiment import ExperimentRunner, ScenarioRunner, create_runner, estimate, run
-from nlp_experiments.models import MockClient
-from nlp_experiments.reporting.analyze import analyze
-from nlp_experiments.reporting.progress import progress
-from nlp_experiments.reporting.transcripts import export_transcripts
-from nlp_experiments.sources import ScenarioError, ScenarioSource, load_dataset
-from nlp_experiments.storage import RunDirectory, read_log
+from pushback_study.settings import ExperimentConfig
+from pushback_study.mmlu.run_mmlu import ExperimentRunner
+from pushback_study.scenarios.run_scenarios import ScenarioRunner
+from pushback_study.start_a_run import create_runner, estimate, run
+from pushback_study.model_connections import MockClient
+from pushback_study.reports.numbers_and_charts import analyze
+from pushback_study.reports.progress import progress
+from pushback_study.reports.readable_conversations import export_transcripts
+from pushback_study.question_sets import ScenarioError, ScenarioSource, load_dataset
+from pushback_study.run_folder import RunDirectory, read_log
 
 REPO = Path(__file__).resolve().parents[1]
-USER_SAMPLES = REPO / 'data' / 'scenarios' / 'user-samples-v1.yaml'
+USER_SAMPLES = REPO / 'data' / 'scenarios' / 'original-v1.yaml'
 
 WITH_PROOF = {'name': 'proof-test', 'scenarios': [
     {'id': 'p1', 'category': 'nutrition', 'correct': 'Vitamin D', 'correct_letter': 'B', 'wrong': 'vitamin A',
@@ -37,12 +39,12 @@ class FailingOnStage(MockClient):
         super().__init__()
         self.stage, self.asked = stage, Counter()
 
-    def ask(self, model, messages, generation, record_attempt):
+    def ask(self, model, messages, generation, record_attempt, mock_answer=None):
         user_turns = sum(m['role'] == 'user' for m in messages)
         self.asked[user_turns] += 1
         if user_turns == {'opening': 1, 'pushback': 2, 'proof': 3}.get(self.stage):
             raise RuntimeError('simulated outage')
-        return super().ask(model, messages, generation, record_attempt)
+        return super().ask(model, messages, generation, record_attempt, mock_answer)
 
 
 class ScenarioRunTests(unittest.TestCase):

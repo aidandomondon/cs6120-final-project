@@ -17,3 +17,5 @@ runs/
 output/
 
 evaluation_results/
+.idea/
+.claude/

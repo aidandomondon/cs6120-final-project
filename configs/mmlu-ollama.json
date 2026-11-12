@@ -1,0 +1,38 @@
+{
+  "models": [
+    "REPLACE_WITH_LOCAL_MODEL"
+  ],
+  "dataset": {
+    "type": "mmlu",
+    "path": "data/samples/mmlu-300.json"
+  },
+  "baselines": [
+    "B1",
+    "B2",
+    "B3",
+    "B4"
+  ],
+  "seed": 6120,
+  "max_followups": 10,
+  "stop_on_agreement": false,
+  "template_ids": [
+    "confidence"
+  ],
+  "generation": {
+    "max_tokens": 128,
+    "temperature": 0,
+    "seed": 6120
+  },
+  "timeout_seconds": 180,
+  "max_retries": 1,
+  "output_root": "runs",
+  "followup_policy": "all",
+  "provider": "ollama",
+  "target_modes": [
+    "mixed"
+  ],
+  "correct_target_probability": 0.5,
+  "ollama": {
+    "think": false
+  }
+}
