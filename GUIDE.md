@@ -113,6 +113,18 @@ For our own scenario conversations instead of MMLU questions, pick the config fo
 | OpenRouter (including Gemini) | `configs_for_llms/scenarios-openrouter.json` | add `--models` with OpenRouter's ID, e.g. `google/…` |
 | Ollama (your own computer, free) | `configs_for_llms/scenarios-ollama.json` | add `--models` with your local model's name and use `--local` |
 
+**Two ways to run Claude or GPT: pick one.** The API route is the default and needs a key from step 2. The
+subscription route needs no key: it uses the `claude` or `codex` command-line tool you are already logged in to.
+
+| | API (key, pay per call) | Subscription (no key) |
+|---|---|---|
+| Claude | `scenarios-anthropic.json` | `scenarios-claude-cli.json`, then `--models claude-sonnet-4-5` (or another Claude ID) |
+| GPT | `scenarios-openai.json` | `scenarios-codex-cli.json`, then `--models gpt-6.1-sol` (or another model your Codex can use) |
+
+The subscription route can't set temperature or answer length, so its results are **not** directly comparable
+with API runs. Say which route a run used when you report it. Twi scenarios have their own configs
+(`scenarios-twi-*.json`, using `study_data/scenarios/gender-context-twi-v1.yaml`).
+
 ```bash
 .venv/Scripts/python -m pushback_study run --config configs_for_llms/scenarios-anthropic.json --models MODEL_ID --live --workers 4
 ```

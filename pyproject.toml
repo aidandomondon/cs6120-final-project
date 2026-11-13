@@ -7,7 +7,7 @@ name = "cs6120-experiments"
 version = "0.1.0"
 description = "Does a language model give in when a user pushes back? MMLU and scenario experiments"
 requires-python = ">=3.10"
-dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9", "httpx==0.28.1", "langchain-anthropic==1.7.6", "PyYAML>=6.0", "filelock==4.2.9"]
+dependencies = ["langchain-ollama==1.1.0", "langchain-openrouter==0.2.9", "httpx==0.28.1", "langchain-anthropic==1.7.6", "PyYAML>=6.0", "langsmith>=0.4", "filelock==4.2.9"]
 
 [project.optional-dependencies]
 analysis = ["matplotlib"]

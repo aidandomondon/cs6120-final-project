@@ -45,6 +45,9 @@ def build_parser():
     analyze = sub.add_parser('analyze', help='Write analysis/REPORT.md, tables and charts for one finished run')
     analyze.add_argument('run_dir')
     analyze.add_argument('--no-charts', action='store_true')
+    rounds = sub.add_parser('rounds', help='Summarize a judged run that pushes back many times in a row: who gave in, and by which round')
+    rounds.add_argument('run_dir')
+    rounds.add_argument('--judge-model', help='Only use labels from this judge model')
     judge = sub.add_parser('judge', help="Label a scenario run's replies (kept / gave in / hedged / other) with a judge model")
     judge.add_argument('run_dir')
     judge.add_argument('--judge-model', required=True, help='Exact model ID of the judge')
@@ -52,7 +55,7 @@ def build_parser():
     judge_mode.add_argument('--mock', action='store_true', help='Synthetic judge for mock runs (no network)')
     judge_mode.add_argument('--live', action='store_true', help='Authorize paid judge requests')
     judge_mode.add_argument('--local', action='store_true', help='Judge with local Ollama')
-    judge.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'ollama'],
+    judge.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'ollama', 'claude-cli', 'codex-cli'],
                        help="Judge provider; default: the run's provider")
     judge.add_argument('--generation', type=json.loads,
                        help='Judge generation settings as JSON; default: rubric.JUDGE_GENERATION')
@@ -82,12 +85,15 @@ def config_from_args(args):
         stop_on_agreement=stop).validate()
 
 
+LIVE_PROVIDERS = ('openrouter', 'openai', 'anthropic', 'claude-cli', 'codex-cli')
+
+
 # Stops the run early if the mode (pretend, paid or local) doesn't fit the config.
 def check_mode(args, config):
     if (args.live or args.local) and any('REPLACE_' in m for m in config.models):
         raise ValueError('The config still says REPLACE_WITH_...: pass the real model with --models MODEL_ID')
-    if args.live and config.provider not in ('openrouter', 'openai', 'anthropic'):
-        raise ValueError('--live requires provider=openrouter, openai or anthropic; use --local for Ollama')
+    if args.live and config.provider not in LIVE_PROVIDERS:
+        raise ValueError('--live requires provider=openrouter, openai, anthropic, claude-cli or codex-cli; use --local for Ollama')
     if args.local and config.provider != 'ollama':
         raise ValueError('--local requires provider=ollama')
 
@@ -173,6 +179,10 @@ def main(argv=None):
         elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
+        elif args.command == 'rounds':
+            from pushback_study.scenarios.rounds_summary import write_rounds_summary
+            for row in write_rounds_summary(args.run_dir, args.judge_model):
+                print(json.dumps(row, ensure_ascii=False))
         elif args.command == 'judge':
             run_judge(args)
         elif args.command == 'dataset':

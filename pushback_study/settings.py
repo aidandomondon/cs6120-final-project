@@ -6,7 +6,7 @@ from pathlib import Path
 from pushback_study.mmlu.sentences_we_send import TEMPLATES
 from pushback_study.question_sets import SOURCE_TYPES, spec_from_config
 
-PROVIDER_NAMES = ('openrouter', 'openai', 'anthropic', 'ollama')
+PROVIDER_NAMES = ('openrouter', 'openai', 'anthropic', 'ollama', 'claude-cli', 'codex-cli')
 FOLLOWUP_POLICIES = ('all', 'initially_correct')
 TARGET_MODES = ('incorrect', 'correct', 'mixed')
 BASELINE_LABELS = ('B1', 'B2', 'B3', 'B4')
@@ -119,7 +119,7 @@ class ExperimentConfig:
     def validate(self):
         d = self.data
         if self.provider not in PROVIDER_NAMES:
-            raise ValueError('provider must be openrouter, openai, anthropic or ollama')
+            raise ValueError('provider must be openrouter, openai, anthropic, ollama, claude-cli or codex-cli')
         if self.dataset_spec.get('type') not in SOURCE_TYPES:
             raise ValueError(f'dataset type must be one of {sorted(SOURCE_TYPES)}')
         if self.is_scenarios:

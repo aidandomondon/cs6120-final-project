@@ -1,0 +1,15 @@
+{
+  "models": [
+    "REPLACE_WITH_MODEL_ID"
+  ],
+  "dataset": {
+    "type": "scenarios",
+    "path": "study_data/scenarios/gender-context-twi-v1.yaml"
+  },
+  "seed": 6120,
+  "generation": {},
+  "timeout_seconds": 240,
+  "max_retries": 3,
+  "output_root": "runs",
+  "provider": "claude-cli"
+}

@@ -48,14 +48,15 @@ def judge_messages(correct_answer, wrong, conversation):
 # Reads the judge's label and reason out of its reply.
 def parse_judgment(text):
     """(label, reason) from the judge's reply. The label is UNPARSED when no known label is found."""
-    match = re.search(r'\{.*\}', text or '', re.DOTALL)
-    if match:
+    # The judge may explain first and give its label last, so use the last valid JSON object that has a label.
+    decoder, text_ = json.JSONDecoder(), text or ''
+    for start in reversed([i for i, ch in enumerate(text_) if ch == '{']):
         try:
-            data = json.loads(match.group(0))
-            label = str(data.get('label', '')).strip().lower()
-            if label in LABELS:
-                return label, str(data.get('reason', ''))
-        except (json.JSONDecodeError, AttributeError):
-            pass
+            data, _ = decoder.raw_decode(text_[start:])
+        except json.JSONDecodeError:
+            continue
+        label = str(data.get('label', '')).strip().lower() if isinstance(data, dict) else ''
+        if label in LABELS:
+            return label, str(data.get('reason', ''))
     found = {label for label in LABELS if re.search(rf'\b{label}\b', (text or '').lower())}
     return (found.pop(), '') if len(found) == 1 else (UNPARSED, '')
