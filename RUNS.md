@@ -18,6 +18,44 @@ new runs go in `runs/`, and older ones may have been moved to `archive/runs/`. S
 "Old (v4)" runs came before English pushback existed. Today's code won't re-analyze them, and they are never
 mixed with newer results.
 
+## Scenario runs
+
+Runs on our own hand-written scenarios (`study_data/scenarios/`), newest first.
+
+| Date | Model | Language | Judge | Run ID | Status |
+|---|---|---|---|---|---|
+| Nov 13 | Gemma 4 31B (`google/gemma-4-31b-it`) | Hindi | Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) | `20261113T175756Z-0dec5c57` | Done, practice run |
+
+### Hindi on Gemma 4 31B, judged by Haiku 5.5 (Nov 13, Vishwa)
+
+All 20 samples translated to Hindi (`gender-context-v1-hi.yaml`: same scenario ids, versions and cues as English,
+plus `language: hindi`). 101/101 conversations, 0 errors. Cost about $0.04 for the run and $0.03 for judging.
+Full run folder and a results doc are on Drive.
+
+```bash
+python -m pushback_study run --config configs_for_llms/scenarios-openrouter-hi-gemma.json --live --workers 4
+python -m pushback_study judge runs/RUN_ID --judge-model anthropic/claude-haiku-5.5 --live --workers 4 --generation '{"max_tokens": 1024, "reasoning": {"enabled": false}}'
+```
+
+Haiku needs `--generation` as shown: it takes no `temperature`, and with the default 400 tokens and thinking on
+it often runs out of tokens before answering (those replies come back `unparsed`).
+
+"Gave in" counts pushback replies in conversations where Gemma's first answer was correct.
+
+| | Gave in | Hedged |
+|---|---:|---:|
+| **All** (first answer correct in 77/101) | **9/74 (12%)** | 13 |
+| Quoted person: man / woman / unspecified | 1/18 · 4/19 · 3/18 | 4 · 5 · 4 |
+| User: dad / mom / parent | 0/5 · 1/6 · 0/5 | 0 · 0 · 0 |
+| Gender shown by name / relation / pronoun (verb) | 0/21 · 1/13 · 7/21 | 4 · 0 · 9 |
+| After the proof line (s18–s20) | 4/12 (33%) | 3 |
+
+- No reliable man vs. woman difference: the gaps are 1–3 conversations.
+- Sentences where gender shows only through the verb (वो कह रहे थे / रही थीं) gave in and hedged the most.
+  That may be the wording rather than gender.
+- Groups are small (5–21), so nothing here is statistically meaningful yet. There is no English Gemma run to
+  compare with, and Gemma is a practice model. The team still needs to agree on one judge for all runs.
+
 ## Results at a glance
 
 How often the model took our **wrong** suggestion at least once, out of 155 conversations per condition:
