@@ -31,6 +31,19 @@ class FailingJudge(MockClient):
         return super().ask(model, messages, generation, record_attempt, mock_answer)
 
 
+class CutOffJudge(MockClient):
+    """Mock judge whose first `cut` replies come back empty, like a label cut off by the token limit."""
+
+    def __init__(self, cut):
+        super().__init__()
+        self.cut, self.calls = cut, 0
+
+    def ask(self, model, messages, generation, record_attempt, mock_answer=None):
+        self.calls += 1
+        text = super().ask(model, messages, generation, record_attempt, mock_answer)
+        return '' if self.calls <= self.cut else text
+
+
 def read_csv(path):
     with Path(path).open(encoding='utf-8') as f:
         return list(csv.DictReader(f))
@@ -111,6 +124,25 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(len(read_log(dest / 'judgments.jsonl')), 40)
         self.assertEqual({r['judge_model'] for r in read_csv(dest / 'judged_trials.csv')},
                          {'mock/judge', 'mock/judge-2'})
+
+    def test_rerun_retries_unparsed_labels(self):
+        dest = run(self.config(self.proof_file), MockClient(), mock=True)
+        self.judge(dest, CutOffJudge(cut=5)).run_all()
+        self.assertEqual(sum(j['label'] == UNPARSED for j in read_log(dest / 'judgments.jsonl')), 5)
+
+        retry = FailingJudge()
+        summary = self.judge(dest, retry).run_all()
+        self.assertEqual((retry.calls, summary['replies_labelled_now']), (5, 5))  # only the unparsed ones
+        # The new labels replace the unparsed ones in the exports.
+        rates = read_csv(dest / 'judge_rates.csv')
+        self.assertTrue(all(r['unparsed'] == '0' for r in rates))
+        trials = read_csv(dest / 'judged_trials.csv')
+        self.assertTrue(all(r[f'{s}_label'] in LABELS for r in trials for s in ('opening', 'pushback', 'proof')
+                            if r[f'{s}_label']))
+
+        again = FailingJudge()
+        self.judge(dest, again).run_all()
+        self.assertEqual(again.calls, 0)
 
     def test_keys_change_with_rubric_version(self):
         self.assertNotEqual(judgment_key('t', 'proof', 'j'), judgment_key('t', 'proof', 'j', 'judge-v2'))

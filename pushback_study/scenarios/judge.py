@@ -46,10 +46,12 @@ class Judge:
         self.judgments = Journal(self.run.path / 'judgments.jsonl')
         self.calls = Journal(self.run.path / 'judge_calls.jsonl')
 
-    # Finds the replies that haven't been labeled yet.
+    # Finds the replies that haven't been labeled yet, or whose label couldn't be read.
     def pending(self):
-        """(trial, stage) pairs not yet labelled by this judge model under this rubric version."""
-        done = {r['judgment_key'] for r in self.judgments.rows()}
+        """(trial, stage) pairs not yet labelled by this judge model under this rubric version.
+        An 'unparsed' label counts as not done, so a rerun asks the judge again; the new label
+        replaces it in the exports (a later row with the same key wins)."""
+        done = {r['judgment_key'] for r in self.judgments.rows() if r['label'] != UNPARSED}
         trials = [t for t in self.run.latest_trials() if t['status'] == 'complete']
         jobs = [(t, s) for t in trials for s in t['stages']
                 if judgment_key(t['trial_id'], s, self.judge_model) not in done]

@@ -150,7 +150,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --workers N` | Judges N replies at the same time |
 | `judge … --mock` | Fake judge for fake runs |
 
-- Rerunning `judge` skips replies it already labeled. Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
+- Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
 - Reports only read runs from experiment version 5 or later, which is every run in RUNS.md except the early Gemma pilots.
