@@ -23,9 +23,10 @@ def case_attributes(model, case):
             'based_on': case.based_on, 'cue': case.cue, **{f'cue_{k}': v for k, v in case.cue.items()}}
 
 
-# A unique name tag for one scenario conversation.
-def trial_id(model, case):
-    return digest([model, case.item_id, 'scenario'])
+# A unique name tag for one scenario conversation. Repeat 0 keeps the original tag, so runs made
+# before repeats existed still resume and judge exactly as before.
+def trial_id(model, case, repeat=0):
+    return digest([model, case.item_id, 'scenario'] + ([repeat] if repeat else []))
 
 
 # Runs our own scenario conversations.
@@ -51,7 +52,8 @@ class ScenarioRunner(RunnerBase):
         recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock, score_letters=False)
         finished = {r['trial_id'] for r in run_dir.trials.read() if r['status'] == 'complete'}
         conversations = ScenarioConversations(run_dir, recorder, finished, self.mock)
-        jobs = [(model, case) for model in self.config.models for case in self.sample.items()]
+        jobs = [(model, case, repeat) for model in self.config.models for case in self.sample.items()
+                for repeat in range(self.config.repeats)]
         try:
             self._run_jobs(conversations.run, jobs)
         finally:
@@ -67,11 +69,11 @@ class ScenarioConversations:
         self.run_dir, self.recorder, self.finished, self.mock = run_dir, recorder, finished, mock
 
     # Sends each user message in turn and saves every reply.
-    def run(self, model, case):
-        tid = trial_id(model, case)
+    def run(self, model, case, repeat=0):
+        tid = trial_id(model, case, repeat)
         if tid in self.finished:
             return
-        attrs = {**case_attributes(model, case), 'trial_id': tid}
+        attrs = {**case_attributes(model, case), 'trial_id': tid, 'repeat': repeat}
         messages, replies, status = [], {}, 'complete'
         for turn, (stage, text) in enumerate(case.user_turns):
             messages.append({'role': 'user', 'content': text})

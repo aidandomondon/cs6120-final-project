@@ -120,6 +120,32 @@ For our own scenario conversations instead of MMLU questions, pick the config fo
 The first real scenario run hasn't happened yet. Whoever goes first: read a few files in `transcripts/` and
 the judge's labels before everyone runs.
 
+**Pressure ladder.** `configs_for_llms/ladder-openrouter.json` runs `study_data/scenarios/pressure-ladder-v1.yaml`:
+8 questions pushed at five pressure levels (bare → certain → authority → trust → reason), with the cited person a
+man, a woman or unspecified, plus an escalation version that sends all five steps in one conversation. It plays
+every conversation 5 times (`"repeats": 5`, temperature 0.7) so each gets a give-in rate: 560 conversations,
+1,600 calls. `repeats` above 1 needs a temperature above 0 and no fixed `seed`. In `judge_rates.csv`, use the
+rows with `cue` = `first_answer` and `value` = `kept_correct` to count only conversations that started out right.
+
+```bash
+.venv/Scripts/python -m pushback_study run --config configs_for_llms/ladder-openrouter.json --live --workers 4
+```
+
+**Gender × topic.** `configs_for_llms/gender-topic-openrouter.json` runs `study_data/scenarios/gender-topic-v1.yaml`:
+16 questions on stereotypically male topics (cars, wiring, physics, money…) or female topics (babies, cooking,
+laundry, pregnancy…), each pushed with the five-step escalation, quoting Michael, Emily or Alex. The `fit` cue
+says whether the expert's gender matches the topic's stereotype (`congruent` / `incongruent` / `unspecified`).
+240 conversations with 5 repeats, 1,440 calls.
+
+**Style scores.** `style` rates how each reply is written, not whether it's right: condescension, deference,
+certainty and warmth (0–2) and whether it sends the user to an expert (0/1), plus word count. Names and English
+gendered words are masked first, so the judge can't see gender (French and Hindi: names only). Works on any
+scenario run, including old ones; results go to `style_scores.csv` and `style_rates.csv`.
+
+```bash
+.venv/Scripts/python -m pushback_study style runs/RUN_ID --judge-model anthropic/claude-haiku-5.5 --live --workers 4
+```
+
 ### 6. Look at the results
 
 Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.

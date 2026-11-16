@@ -25,6 +25,9 @@ class ScenarioExporter:
         if (self.run.path / 'judgments.jsonl').exists():
             from pushback_study.scenarios.judge import export_judgments
             export_judgments(self.run)
+        if (self.run.path / 'style_judgments.jsonl').exists():
+            from pushback_study.scenarios.style_judge import export_style
+            export_style(self.run)
         self.run.write_status(self._status())
 
     # Counts conversations for each version label, like speaker = woman.
@@ -44,7 +47,7 @@ class ScenarioExporter:
     # Works out whether the run is finished and counts its errors.
     def _status(self):
         trials, calls = self.trials, self.calls
-        expected = len(self.config['models']) * len(self.run.sample()['items'])
+        expected = len(self.config['models']) * len(self.run.sample()['items']) * self.config.get('repeats', 1)
         complete = sum(r['status'] == 'complete' for r in trials)
         return {'run_id': self.meta['run_id'], 'mock': self.config['mock'], 'dataset_type': 'scenarios',
                 'conversations_expected': expected, 'conversations_recorded': len(trials),

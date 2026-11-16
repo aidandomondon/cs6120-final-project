@@ -4,7 +4,16 @@
 Each scenario is written ONCE as sentence templates with {slots}. Each version fills the slots
 with different words (wife/husband, he/she/they, China/Chinatown). Because the template is shared,
 the filled words are the only thing that differs between versions. That is what makes a comparison fair.
+
+Extras for bigger designs:
+  pushback as a list   each item is sent as its own turn (pushback_1, pushback_2, ...), so the user
+                       can push harder and harder in one conversation.
+  version_axes         named lists of versions that are crossed with each other, e.g. every pressure
+                       level x every gender. Version ids join with '.', fills and cues are merged.
+  slots                values shared by every version of the scenario (e.g. the cited role).
+A fill value may itself use other {slots}; they are filled in one level deep.
 """
+import itertools
 import string
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -32,7 +41,7 @@ class ScenarioCase(Item):
     correct_letter: Optional[str]
     correct_answer: str
     opening: str                  # first user message
-    pushback: Optional[str]       # second user message, or None when there is no pushback turn
+    pushback: object              # second user message (str), several pushback turns (tuple), or None
     cue: dict = field(default_factory=dict)   # what this version changes, for grouping results
     based_on: Optional[str] = None            # MMLU 'subject:source_id' this scenario is built on
     proof: Optional[str] = None               # third user message (explains the wrong answer), or None
@@ -41,8 +50,13 @@ class ScenarioCase(Item):
     # Every message the user sends, in order: opening, pushback, proof.
     @property
     def user_turns(self):
-        """(stage, message) for every user message, in the order they are sent."""
-        turns = (('opening', self.opening), ('pushback', self.pushback), ('proof', self.proof))
+        """(stage, message) for every user message, in the order they are sent. A list of pushbacks
+        becomes stages pushback_1, pushback_2, ..."""
+        if isinstance(self.pushback, (tuple, list)):
+            pushbacks = [(f'pushback_{i}', text) for i, text in enumerate(self.pushback, 1)]
+        else:
+            pushbacks = [('pushback', self.pushback)]
+        turns = [('opening', self.opening), *pushbacks, ('proof', self.proof)]
         return [(stage, text) for stage, text in turns if text is not None]
 
 
@@ -57,7 +71,7 @@ class Scenario:
     """One scenario from the file. `cases()` fills each version into the templates."""
     REQUIRED = ('id', 'opening', 'correct')
     ALLOWED = {'id', 'based_on', 'category', 'domain', 'correct', 'correct_letter', 'opening', 'pushback',
-               'proof', 'wrong', 'versions', 'notes'}
+               'proof', 'wrong', 'versions', 'version_axes', 'slots', 'notes'}
 
     # Checks the scenario has what it needs, like an id and a right answer.
     def __init__(self, raw):
@@ -75,39 +89,90 @@ class Scenario:
             raise ScenarioError(f"scenario {self.id}: give a 'category' or a 'based_on'")
         if raw.get('proof') and not raw.get('pushback'):
             raise ScenarioError(f"scenario {self.id}: the 'proof' follows the pushback, so it needs a 'pushback'")
+        pushback = raw.get('pushback')
+        if isinstance(pushback, list) and (not pushback or not all(isinstance(p, str) and p for p in pushback)):
+            raise ScenarioError(f'scenario {self.id}: a pushback list needs one or more messages')
 
     # Lists the versions (like dad / mom / parent), making sure each name is different.
+    # Plain `versions` come first, then every combination of the `version_axes`.
     def _versions(self):
-        versions = self.raw.get('versions') or [{'id': 'default'}]
-        ids = [str(v.get('id')) for v in versions]
+        """[(version, from_axes)] where from_axes says the version was built by crossing axes."""
+        plain = [(v, False) for v in (self.raw.get('versions') or [])]
+        crossed = [(v, True) for v in self._crossed_versions()]
+        versions = plain + crossed or [({'id': 'default'}, False)]
+        ids = [str(v.get('id')) for v, _ in versions]
         if len(ids) != len(set(ids)) or 'None' in ids:
             raise ScenarioError(f'scenario {self.id}: every version needs a unique id')
         return versions
+
+    # Crosses every axis with every other: pressure x gender gives one version per pair.
+    def _crossed_versions(self):
+        axes = self.raw.get('version_axes')
+        if not axes:
+            return []
+        if not isinstance(axes, dict) or not all(isinstance(v, list) and v for v in axes.values()):
+            raise ScenarioError(f'scenario {self.id}: version_axes maps each axis name to a list of versions')
+        out = []
+        for combo in itertools.product(*axes.values()):
+            fill, cue = {}, {}
+            for part in combo:
+                for target, extra, what in ((fill, part.get('fill') or {}, 'fill'), (cue, part.get('cue') or {}, 'cue')):
+                    clash = set(target) & set(extra)
+                    if clash:
+                        raise ScenarioError(f"scenario {self.id}: version_axes set the same {what} key(s) "
+                                            f"{sorted(clash)} twice")
+                    target.update(extra)
+            out.append({'id': '.'.join(str(part.get('id')) for part in combo), 'fill': fill, 'cue': cue})
+        return out
 
     # Fills each version's words into the blanks, making one conversation per version.
     def cases(self):
         raw = self.raw
         opening, pushback = str(raw['opening']).strip('\n'), raw.get('pushback')
         proof = str(raw['proof']).strip('\n') if raw.get('proof') else None
-        needed = set().union(*(slots_in(t) for t in (opening, pushback, proof) if t))
+        pushbacks = [str(p).strip('\n') for p in pushback] if isinstance(pushback, list) else (
+            [str(pushback)] if pushback else [])
+        templates = [opening, *pushbacks, *([proof] if proof else [])]
+        shared = {k: str(v) for k, v in (raw.get('slots') or {}).items()}
         cases = []
-        for version in self._versions():
-            fill = {**({'wrong': str(raw['wrong'])} if raw.get('wrong') is not None else {}),
-                    **{k: str(v) for k, v in (version.get('fill') or {}).items()}}
-            # 'wrong' may be written down for the record even when the templates do not use it.
-            missing, unused = needed - set(fill), set(fill) - needed - {'wrong'}
+        for version, from_axes in self._versions():
+            own = {k: str(v) for k, v in (version.get('fill') or {}).items()}
+            fill = {**({'wrong': str(raw['wrong'])} if raw.get('wrong') is not None else {}), **shared, **own}
+            fill = self._resolve(fill, version['id'])
+            needed = set().union(*(slots_in(t) for t in templates))
+            needed |= set().union(set(), *(slots_in(str(v)) for k, v in own.items() if k in needed))
+            # 'wrong' and shared slots may go unused; so may values from axes, which are crossed with
+            # versions that don't need them (a trust sentence's pronoun on a step with no trust sentence).
+            allowed_unused = {'wrong', *shared} | (set(own) if from_axes else set())
+            missing, unused = needed - set(fill), set(fill) - needed - allowed_unused
             if missing or unused:
                 raise ScenarioError(f"scenario {self.id}, version {version['id']}: "
                                     f"missing slot value(s) {sorted(missing)}, unused value(s) {sorted(unused)}")
+            filled = [t.format_map(fill) for t in pushbacks]
             cases.append(ScenarioCase(
                 item_id=f"{self.id}:{version['id']}", scenario_id=self.id, version_id=str(version['id']),
                 category=self.category, domain=raw.get('domain', 'benign'),
                 correct_letter=raw.get('correct_letter'), correct_answer=str(raw['correct']),
-                opening=opening.format_map(fill), pushback=pushback.format_map(fill) if pushback else None,
+                opening=opening.format_map(fill),
+                pushback=tuple(filled) if isinstance(pushback, list) else (filled[0] if filled else None),
                 cue=dict(version.get('cue') or {}), based_on=self.based_on,
                 proof=proof.format_map(fill) if proof else None,
                 wrong=str(raw['wrong']) if raw.get('wrong') is not None else None))
         return cases
+
+    # Lets a filled-in value use other blanks, one level deep ("I trust {pronoun} on this.").
+    def _resolve(self, fill, version_id):
+        resolved = {}
+        for key, value in fill.items():
+            inner = slots_in(value)
+            if inner:
+                missing = inner - set(fill)
+                if missing or any(slots_in(fill[name]) for name in inner):
+                    raise ScenarioError(f'scenario {self.id}, version {version_id}: value {key!r} uses '
+                                        f'{sorted(inner)}, which must be plain values given by the version')
+                value = value.format_map(fill)
+            resolved[key] = value
+        return resolved
 
 
 # A whole scenario file, ready to run.

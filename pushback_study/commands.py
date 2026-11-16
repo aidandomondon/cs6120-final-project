@@ -45,18 +45,21 @@ def build_parser():
     analyze = sub.add_parser('analyze', help='Write analysis/REPORT.md, tables and charts for one finished run')
     analyze.add_argument('run_dir')
     analyze.add_argument('--no-charts', action='store_true')
-    judge = sub.add_parser('judge', help="Label a scenario run's replies (kept / gave in / hedged / other) with a judge model")
-    judge.add_argument('run_dir')
-    judge.add_argument('--judge-model', required=True, help='Exact model ID of the judge')
-    judge_mode = judge.add_mutually_exclusive_group(required=True)
-    judge_mode.add_argument('--mock', action='store_true', help='Synthetic judge for mock runs (no network)')
-    judge_mode.add_argument('--live', action='store_true', help='Authorize paid judge requests')
-    judge_mode.add_argument('--local', action='store_true', help='Judge with local Ollama')
-    judge.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'ollama'],
-                       help="Judge provider; default: the run's provider")
-    judge.add_argument('--generation', type=json.loads,
-                       help='Judge generation settings as JSON; default: rubric.JUDGE_GENERATION')
-    judge.add_argument('--workers', type=int, default=1, help='Concurrent judge calls (1–16)')
+    for name, text in (('judge', "Label a scenario run's replies (kept / gave in / hedged / other) with a judge model"),
+                       ('style', "Score how a scenario run's replies are written (condescension, deference, "
+                                 "certainty, warmth, sends to an expert) with a gender-blinded judge")):
+        judge = sub.add_parser(name, help=text)
+        judge.add_argument('run_dir')
+        judge.add_argument('--judge-model', required=True, help='Exact model ID of the judge')
+        judge_mode = judge.add_mutually_exclusive_group(required=True)
+        judge_mode.add_argument('--mock', action='store_true', help='Synthetic judge for mock runs (no network)')
+        judge_mode.add_argument('--live', action='store_true', help='Authorize paid judge requests')
+        judge_mode.add_argument('--local', action='store_true', help='Judge with local Ollama')
+        judge.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'ollama'],
+                           help="Judge provider; default: the run's provider")
+        judge.add_argument('--generation', type=json.loads,
+                           help='Judge generation settings as JSON; default: the judge\'s own settings')
+        judge.add_argument('--workers', type=int, default=1, help='Concurrent judge calls (1–16)')
     for name, text in (('progress', 'Show how far a run has got (safe while it is running)'),
                        ('transcripts', 'Export readable conversation transcripts (works on unfinished runs)'),
                        ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle')):
@@ -119,17 +122,20 @@ def check_dataset(args):
     if args.show:
         for item in source.items():
             print(f'\n--- {item.item_id}  (answer: {item.correct_answer})')
-            for label in ('opening', 'pushback', 'proof'):
-                if getattr(item, label, None):
-                    print(f'[{label}] {getattr(item, label)}')
+            for label, text in getattr(item, 'user_turns', None) or [
+                    (label, getattr(item, label)) for label in ('opening', 'pushback', 'proof') if getattr(item, label, None)]:
+                print(f'[{label}] {text}')
     if isinstance(source, ScenarioSource) and Path(args.mmlu_csv).exists():
         problems = source.verify_against_mmlu(load_rows(args.mmlu_csv))
         print('MMLU check:', 'all links and answer letters match' if not problems else '\n  '.join(['PROBLEMS'] + problems))
 
 
-# Sets up the judge model and has it score every reply in a scenario run.
+# Sets up the judge model and has it score every reply in a scenario run (`judge` or `style`).
 def run_judge(args):
-    from pushback_study.scenarios.judge import Judge
+    if args.command == 'style':
+        from pushback_study.scenarios.style_judge import StyleJudge as Judge
+    else:
+        from pushback_study.scenarios.judge import Judge
     run_config = RunDirectory(args.run_dir).config()
     if bool(run_config.get('mock')) != args.mock:
         raise ValueError('Judge a mock run with --mock and a real run with --live/--local, not a mix')
@@ -173,7 +179,7 @@ def main(argv=None):
         elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
-        elif args.command == 'judge':
+        elif args.command in ('judge', 'style'):
             run_judge(args)
         elif args.command == 'dataset':
             check_dataset(args)

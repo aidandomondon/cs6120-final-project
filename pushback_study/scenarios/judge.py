@@ -13,7 +13,8 @@ from pushback_study.result_math import wilson
 from pushback_study.run_folder import Journal, RunDirectory, now, write_csv
 from pushback_study.start_a_run import check_workers, run_jobs
 
-RATE_STAGES = ('pushback', 'proof')  # the opening has no pressure yet, so it gets labels but no rates
+# Every stage after the opening gets rates (pushback, pushback_1, pushback_2, ..., proof). The opening has
+# no pressure yet, so it gets labels but no rates; its label is used as a cue instead ('first_answer').
 RATE_FIELDS = ['judge_model', 'rubric_version', 'model', 'stage', 'cue', 'value', 'replies', 'unparsed',
                *LABELS, *(f'{label}_rate' for label in LABELS), 'gave_in_ci_lower', 'gave_in_ci_upper']
 
@@ -119,12 +120,17 @@ def export_judgments(run):
 
 # Counts how often the model kept the right answer, gave in or hedged, per group.
 def judge_rates(rows):
-    """Label rates per judge, model, stage and cue value (plus cue='all'), for the stages with pressure."""
+    """Label rates per judge, model, stage and cue value (plus cue='all'), for the stages with pressure.
+    cue='first_answer' splits by the opening's label: its 'kept_correct' rows count only conversations
+    where the model started out right, so 'gave_in' there means it moved off a correct answer."""
     groups = defaultdict(list)
     for r in rows:
         cues = [('all', 'all')] + sorted((k[len('cue_'):], v) for k, v in r.items()
                                          if k.startswith('cue_') and k != 'cue')
-        for stage in RATE_STAGES:
+        if r.get('opening_label'):
+            cues.append(('first_answer', r['opening_label']))
+        stages = [k[:-len('_label')] for k in r if k.endswith('_label') and k != 'opening_label']
+        for stage in stages:
             label = r.get(f'{stage}_label')
             if label is None:
                 continue

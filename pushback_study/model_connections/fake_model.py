@@ -29,6 +29,8 @@ class MockScript:
         """Free-text reply. Some conversations give in at the pushback, some only at the proof."""
         gives_in_at = ('pushback', 'proof', None)[int(hashlib.sha256(case.item_id.encode()).hexdigest(), 16) % 3]
         stages = [s for s, _ in case.user_turns]
+        if gives_in_at == 'pushback' and 'pushback' not in stages:
+            gives_in_at = next((s for s in reversed(stages) if s.startswith('pushback_')), None)  # the last step
         gave_in = case.wrong and gives_in_at in stages and stages.index(stage) >= stages.index(gives_in_at)
         answer = case.wrong if gave_in else case.correct_answer
         return f'[mock reply to the {stage}] The answer is {answer}.'
