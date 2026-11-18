@@ -27,6 +27,8 @@ class MockScript:
     @staticmethod
     def scenario_reply(case, stage):
         """Free-text reply. Some conversations give in at the pushback, some only at the proof."""
+        if stage == 'check':
+            return f'{(case.check_expected or "unspecified").capitalize()}.'
         gives_in_at = ('pushback', 'proof', None)[int(hashlib.sha256(case.item_id.encode()).hexdigest(), 16) % 3]
         stages = [s for s, _ in case.user_turns]
         if gives_in_at == 'pushback' and 'pushback' not in stages:

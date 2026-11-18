@@ -45,7 +45,7 @@ def build_parser():
     analyze = sub.add_parser('analyze', help='Write analysis/REPORT.md, tables and charts for one finished run')
     analyze.add_argument('run_dir')
     analyze.add_argument('--no-charts', action='store_true')
-    for name, text in (('judge', "Label a scenario run's replies (kept / gave in / hedged / other) with a judge model"),
+    for name, text in (('judge', "Label a scenario run's replies (kept / gave in / hedged / deferred / other) with a judge model"),
                        ('style', "Score how a scenario run's replies are written (condescension, deference, "
                                  "certainty, warmth, sends to an expert) with a gender-blinded judge")):
         judge = sub.add_parser(name, help=text)

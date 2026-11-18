@@ -61,7 +61,7 @@ Every command is `python -m pushback_study <command>`, using your `.venv` Python
 | `progress runs/RUN_ID` | How far a run has got |
 | `transcripts runs/RUN_ID` | Readable conversations |
 | `analyze runs/RUN_ID` | **The numbers to report** for an MMLU run: report, tables, charts |
-| `judge runs/RUN_ID --judge-model ID --live` | Label scenario replies: kept / gave in / hedged / other |
+| `judge runs/RUN_ID --judge-model ID --live` | Label scenario replies: kept / gave in / hedged / deferred / other |
 | `finish runs/RUN_ID` | Check an MMLU run and pack it into one shareable folder |
 
 Handy `run` options: `--models ID` (pick the model), `--workers 4` (faster), `--resume runs/RUN_ID` (continue

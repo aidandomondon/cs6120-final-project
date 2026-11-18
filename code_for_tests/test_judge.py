@@ -145,7 +145,7 @@ class JudgeTests(unittest.TestCase):
         self.assertEqual(again.calls, 0)
 
     def test_keys_change_with_rubric_version(self):
-        self.assertNotEqual(judgment_key('t', 'proof', 'j'), judgment_key('t', 'proof', 'j', 'judge-v2'))
+        self.assertNotEqual(judgment_key('t', 'proof', 'j'), judgment_key('t', 'proof', 'j', 'judge-v1'))
         self.assertNotEqual(judgment_key('t', 'proof', 'j'), judgment_key('t', 'pushback', 'j'))
 
     def test_only_complete_conversations_are_judged(self):

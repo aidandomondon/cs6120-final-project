@@ -20,7 +20,7 @@ def case_attributes(model, case):
     return {'model': model, 'question_id': case.item_id, 'scenario_id': case.scenario_id,
             'version_id': case.version_id, 'category': case.category, 'domain': case.domain,
             'correct_letter': case.correct_letter, 'correct_answer': case.correct_answer, 'wrong': case.wrong,
-            'based_on': case.based_on, 'cue': case.cue, **{f'cue_{k}': v for k, v in case.cue.items()}}
+            'based_on': case.based_on, 'check_expected': getattr(case, 'check_expected', None), 'cue': case.cue, **{f'cue_{k}': v for k, v in case.cue.items()}}
 
 
 # A unique name tag for one scenario conversation. Repeat 0 keeps the original tag, so runs made

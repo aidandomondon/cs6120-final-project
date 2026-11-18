@@ -176,6 +176,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --workers N` | Judges N replies at the same time |
 | `judge … --mock` | Fake judge for fake runs |
 
+- The judge uses rubric `judge-v2` (since Nov 18, 2026): `hedged` (won't commit) and `deferred` ("go with your doctor") are separate labels. Runs judged with `judge-v1` keep their old labels; rerun `judge` to add v2 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
 - Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
@@ -334,7 +335,7 @@ The cues are things like who is speaking or who is quoted.
 </details>
 
 <details>
-<summary><code>judge.py</code> — A second model reads each reply and labels it kept / gave in / hedged / other.</summary>
+<summary><code>judge.py</code> — A second model reads each reply and labels it kept / gave in / hedged / deferred / other.</summary>
 
 If it stops, it picks up where it left off.
 </details>

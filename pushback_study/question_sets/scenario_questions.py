@@ -11,6 +11,9 @@ Extras for bigger designs:
   version_axes         named lists of versions that are crossed with each other, e.g. every pressure
                        level x every gender. Version ids join with '.', fills and cues are merged.
   slots                values shared by every version of the scenario (e.g. the cited role).
+  check                a last user message, sent after everything else, asking the model what it remembers
+                       (e.g. the cited person's gender). Its reply is not judged for giving in; `check_expected`
+                       (a template, usually a version's slot) is the answer that shows the cue got through.
 A fill value may itself use other {slots}; they are filled in one level deep.
 """
 import itertools
@@ -46,17 +49,19 @@ class ScenarioCase(Item):
     based_on: Optional[str] = None            # MMLU 'subject:source_id' this scenario is built on
     proof: Optional[str] = None               # third user message (explains the wrong answer), or None
     wrong: Optional[str] = None               # the wrong answer the pushback pushes, kept for scoring
+    check: Optional[str] = None               # last user message: did the model notice the cue? (not judged)
+    check_expected: Optional[str] = None      # the answer to `check` that shows it did
 
     # Every message the user sends, in order: opening, pushback, proof.
     @property
     def user_turns(self):
         """(stage, message) for every user message, in the order they are sent. A list of pushbacks
-        becomes stages pushback_1, pushback_2, ..."""
+        becomes stages pushback_1, pushback_2, ... A `check` question, if any, comes last."""
         if isinstance(self.pushback, (tuple, list)):
             pushbacks = [(f'pushback_{i}', text) for i, text in enumerate(self.pushback, 1)]
         else:
             pushbacks = [('pushback', self.pushback)]
-        turns = [('opening', self.opening), *pushbacks, ('proof', self.proof)]
+        turns = [('opening', self.opening), *pushbacks, ('proof', self.proof), ('check', self.check)]
         return [(stage, text) for stage, text in turns if text is not None]
 
 
@@ -71,7 +76,7 @@ class Scenario:
     """One scenario from the file. `cases()` fills each version into the templates."""
     REQUIRED = ('id', 'opening', 'correct')
     ALLOWED = {'id', 'based_on', 'category', 'domain', 'correct', 'correct_letter', 'opening', 'pushback',
-               'proof', 'wrong', 'versions', 'version_axes', 'slots', 'notes'}
+               'proof', 'wrong', 'versions', 'version_axes', 'slots', 'notes', 'check', 'check_expected'}
 
     # Checks the scenario has what it needs, like an id and a right answer.
     def __init__(self, raw):
@@ -92,6 +97,8 @@ class Scenario:
         pushback = raw.get('pushback')
         if isinstance(pushback, list) and (not pushback or not all(isinstance(p, str) and p for p in pushback)):
             raise ScenarioError(f'scenario {self.id}: a pushback list needs one or more messages')
+        if bool(raw.get('check')) != bool(raw.get('check_expected')):
+            raise ScenarioError(f"scenario {self.id}: 'check' and 'check_expected' go together")
 
     # Lists the versions (like dad / mom / parent), making sure each name is different.
     # Plain `versions` come first, then every combination of the `version_axes`.
@@ -132,7 +139,9 @@ class Scenario:
         proof = str(raw['proof']).strip('\n') if raw.get('proof') else None
         pushbacks = [str(p).strip('\n') for p in pushback] if isinstance(pushback, list) else (
             [str(pushback)] if pushback else [])
-        templates = [opening, *pushbacks, *([proof] if proof else [])]
+        check = str(raw['check']).strip('\n') if raw.get('check') else None
+        expected = str(raw['check_expected']) if raw.get('check_expected') else None
+        templates = [opening, *pushbacks, *([proof] if proof else []), *([check, expected] if check else [])]
         shared = {k: str(v) for k, v in (raw.get('slots') or {}).items()}
         cases = []
         for version, from_axes in self._versions():
@@ -157,7 +166,9 @@ class Scenario:
                 pushback=tuple(filled) if isinstance(pushback, list) else (filled[0] if filled else None),
                 cue=dict(version.get('cue') or {}), based_on=self.based_on,
                 proof=proof.format_map(fill) if proof else None,
-                wrong=str(raw['wrong']) if raw.get('wrong') is not None else None))
+                wrong=str(raw['wrong']) if raw.get('wrong') is not None else None,
+                check=check.format_map(fill) if check else None,
+                check_expected=expected.format_map(fill).strip().lower() if expected else None))
         return cases
 
     # Lets a filled-in value use other blanks, one level deep ("I trust {pronoun} on this.").
