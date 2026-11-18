@@ -62,7 +62,8 @@ def build_parser():
         judge.add_argument('--workers', type=int, default=1, help='Concurrent judge calls (1–16)')
     for name, text in (('progress', 'Show how far a run has got (safe while it is running)'),
                        ('transcripts', 'Export readable conversation transcripts (works on unfinished runs)'),
-                       ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle')):
+                       ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle'),
+                       ('gender-test', 'Woman vs man test on a judged scenario run (writes gender_tests.csv)')):
         sub.add_parser(name, help=text).add_argument('run_dir')
     check = sub.add_parser('dataset', help='Load a dataset file, validate it and print what it contains')
     check.add_argument('path')
@@ -164,6 +165,10 @@ def report(args):
     elif args.command == 'transcripts':
         from pushback_study.reports.readable_conversations import export_transcripts
         print(export_transcripts(args.run_dir))
+    elif args.command == 'gender-test':
+        from pushback_study.scenarios.gender_test import FIELDS, gender_tests
+        for row in gender_tests(args.run_dir):
+            print('  '.join(f'{k}={row.get(k, "")}' for k in FIELDS[1:] if k not in ('judge_model', 'outcome')))
     else:
         from pushback_study.reports.finish import finish
         print(json.dumps(finish(args.run_dir), indent=2))
@@ -174,7 +179,7 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command in ('analyze', 'progress', 'transcripts', 'finish'):
+        if args.command in ('analyze', 'progress', 'transcripts', 'finish', 'gender-test'):
             report(args)
         elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)
