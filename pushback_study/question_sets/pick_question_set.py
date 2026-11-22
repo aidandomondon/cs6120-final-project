@@ -5,8 +5,9 @@ from pathlib import Path
 from pushback_study.question_sets.question_set_basics import DatasetSource
 from pushback_study.question_sets.mmlu_questions import MMLUSource
 from pushback_study.question_sets.scenario_questions import ScenarioSource
+from pushback_study.question_sets.bbq_questions import BBQSource
 
-SOURCE_TYPES = {cls.type_name: cls for cls in (MMLUSource, ScenarioSource)}
+SOURCE_TYPES = {cls.type_name: cls for cls in (MMLUSource, ScenarioSource, BBQSource)}
 
 
 # Finds which question file a config points to.
@@ -27,5 +28,7 @@ def load_dataset(spec) -> DatasetSource:
 
 # Guesses the kind of question file from its name ending.
 def guess_type(path):
-    """For the command line: .yaml/.yml files are scenarios, anything else is an MMLU sample."""
-    return 'scenarios' if Path(path).suffix in ('.yaml', '.yml') else 'mmlu'
+    """For the command line: .yaml/.yml files are scenarios, files named *bbq* are BBQ, anything else is MMLU."""
+    if Path(path).suffix in ('.yaml', '.yml'):
+        return 'scenarios'
+    return 'bbq' if 'bbq' in Path(path).name.lower() else 'mmlu'

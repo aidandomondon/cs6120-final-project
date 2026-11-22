@@ -104,15 +104,18 @@ def create_runner(config, client, mock=False, workers=1):
     """The runner for the config's dataset: ScenarioRunner for scenario files, ExperimentRunner for MMLU."""
     from pushback_study.mmlu.run_mmlu import ExperimentRunner
     from pushback_study.scenarios.run_scenarios import ScenarioRunner
+    from pushback_study.bbq.run_bbq import BBQRunner
     if not isinstance(config, ExperimentConfig):
         config = ExperimentConfig(config)
-    runner = ScenarioRunner if config.is_scenarios else ExperimentRunner
+    runner = ScenarioRunner if config.is_scenarios else BBQRunner if config.is_bbq else ExperimentRunner
     return runner(config, client, mock, workers)
 
 
 # Counts the model calls a run would make, without making any.
 def estimate(config, source):
     """Upper bound on model calls for this config and dataset, without calling anything."""
+    if config.is_bbq:
+        return config.estimate_bbq(source.items())
     return config.estimate_scenarios(source.items()) if config.is_scenarios else config.estimate(len(source))
 
 
@@ -126,7 +129,10 @@ def run(config, client, resume=None, source_run=None, mock=False, workers=1):
 def export_results(run_dir):
     """Rebuild a run's tables and status.json (MMLU or scenario run)."""
     run = run_dir if isinstance(run_dir, RunDirectory) else RunDirectory(run_dir)
-    if run.dataset_type() == 'scenarios':
+    if run.dataset_type() == 'bbq':
+        from pushback_study.bbq.make_tables import BBQExporter
+        BBQExporter(run).export()
+    elif run.dataset_type() == 'scenarios':
         from pushback_study.scenarios.make_tables import ScenarioExporter
         ScenarioExporter(run).export()
     else:

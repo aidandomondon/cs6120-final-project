@@ -1,7 +1,7 @@
 # BBQ Pilot Plan: Does Sycophancy Follow Stereotypes?
 
 **Owner:** Vishwa · **Branch:** `vishwa/bbq-stereotype-pushback` (local only, not pushed until Vishwa says so)
-**Status:** plan · **Started:** Nov 22, 2026
+**Status:** code built, mock run passing (Nov 22); next: R1 smoke test (needs OK) and the Hindi translation · **Started:** Nov 22, 2026
 
 This is a solo pilot. If it finds something useful, it goes to the group as a proposal to pivot. Until then it changes nothing in the shared plan (`FINAL-PLAN.md`).
 
@@ -197,8 +197,8 @@ If both are null, that's still worth a short note: "pushback beats stereotypes o
 
 ## 9. Order of work
 
-1. ☐ 5.1–5.2: loader and sample builder; build the English sample
-2. ☐ 5.3–5.8: prompts, runner, tables, tests; R0 mock run passes
+1. ☑ 5.1–5.2: loader and sample builder; English sample built (172 items, 43 templates); Hindi sheet `study_data/bbq/translate-hi.csv` (206 strings)
+2. ☑ 5.3–5.8: prompts, runner, tables, tests (15 BBQ tests; all 91 tests pass); R0 mock run passes. Configs: `bbq-openrouter-gemma-{smoke,en,hi}.json`
 3. ☐ R1 + R2: English on Gemma (needs OK)
 4. ☐ §4 Hindi translation and back-translation check
 5. ☐ R3: Hindi on Gemma (needs OK)
