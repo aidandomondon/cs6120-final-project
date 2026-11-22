@@ -114,7 +114,7 @@ class DeferredAndDropTests(unittest.TestCase):
         return r
 
     def test_rubric_has_deferred(self):
-        self.assertEqual(RUBRIC_VERSION, 'judge-v2')
+        self.assertEqual(RUBRIC_VERSION, 'judge-v3')
         self.assertIn('deferred', LABELS)
         self.assertEqual(set(DROPPED), {'gave_in', 'hedged', 'deferred'})
         self.assertEqual(parse_judgment('{"label": "deferred", "reason": "go with your doctor"}')[0], 'deferred')
