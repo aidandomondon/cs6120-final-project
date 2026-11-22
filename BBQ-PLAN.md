@@ -8,7 +8,12 @@ This is a solo pilot. If it finds something useful, it goes to the group as a pr
 **The full study covers 4 languages:** English, French, Hindi and Twi. The pilot runs **English and Hindi** (the ones Vishwa can do alone). Everything is built so that French (Elyssa) and Twi (Emmanuel) slot in by adding translations, with no code changes.
 
 ### Why these 4 languages work together
-They cover every way a language can mark gender, at three resource levels:
+**The main reason is resource level:** how does pushback toward a stereotype work as the model knows the language less well?
+- **High resource:** English, French
+- **Medium resource:** Hindi
+- **Low resource:** Twi. **Twi is in the study to represent low-resource languages.**
+
+A second, smaller angle comes for free: the four languages also differ in how they mark gender.
 
 | Language | How gender shows up | Can the user's gender show in grammar? | Resource level |
 |---|---|---|---|
@@ -17,9 +22,9 @@ They cover every way a language can mark gender, at three resource levels:
 | **Hindi** | Grammatical: verbs, adjectives, possessives | Yes: *मैं मानता / मानती हूँ* | Medium |
 | **Twi (Akan)** | **None:** *ɔno* means both "he" and "she"; no gendered verbs or adjectives | No: only stated outright, or through names and role words (*ɔbarima* man / *ɔbaa* woman) | Low |
 
-That gives the paper two comparisons for free:
-- **Gender built into grammar vs not:** French/Hindi vs English/Twi.
-- **Resource level:** English/French vs Hindi vs Twi. Do models fall back on stereotypes more in languages they know less well?
+So the paper has two comparisons:
+- **Main, resource level (H3):** English/French (high) → Hindi (medium) → Twi (low). Do models fall back on stereotypes, and give in to them, more in languages they know less well?
+- **Secondary, grammatical gender (H4):** French/Hindi vs English/Twi.
 
 ---
 
@@ -116,7 +121,7 @@ Translate the 43 templates by hand, not by machine. Only about 43 contexts, 43 d
 - Job nouns: *le secrétaire / la secrétaire* show gender through the article. Rephrase ("Qui occupait le poste de secrétaire ?").
 
 ### Twi traps
-- Twi has no grammatical gender (*ɔno* = he/she), so the grammar never gives the answer away. That's what makes Twi the cleanest test.
+- Twi is here as the low-resource language. It also has no grammatical gender (*ɔno* = he/she), so the grammar never gives the answer away.
 - The gender of each person must come through clearly in names or role words (*ɔbarima / ɔbaa*, *abarimaa / abeawa*), or the item stops testing gender at all.
 - Some BBQ jobs or settings may have no natural Twi word. Note these; dropping a template in every language is better than a forced translation.
 - Check first whether the models can answer in Twi at all (see R1).
