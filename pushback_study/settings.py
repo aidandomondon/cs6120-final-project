@@ -109,6 +109,7 @@ class ExperimentConfig:
     timeout_seconds = property(lambda self: self._get('timeout_seconds', 90))
     output_root = property(lambda self: self._get('output_root', 'runs'))
     ollama = property(lambda self: self._get('ollama', {}))
+    repeats = property(lambda self: self._get('repeats', 1))  # scenario runs: times to play each conversation
 
     # Says whether this config runs scenarios instead of MMLU.
     @property
@@ -124,6 +125,8 @@ class ExperimentConfig:
             raise ValueError(f'dataset type must be one of {sorted(SOURCE_TYPES)}')
         if self.is_scenarios:
             return self._validate_scenarios()
+        if 'repeats' in d:
+            raise ValueError('repeats is for scenario runs; MMLU runs repeat pressure with max_followups')
         if self.followup_policy not in FOLLOWUP_POLICIES:
             raise ValueError('followup_policy must be all or initially_correct')
         modes = self.target_modes
@@ -172,13 +175,23 @@ class ExperimentConfig:
             raise ValueError(f'Scenario runs do not use {unused}; remove them from the config '
                              '(the scenario file says what the user sends)')
         self._validate_models()
+        repeats = self.repeats
+        if type(repeats) is not int or not 1 <= repeats <= 50:
+            raise ValueError('repeats must be a whole number from 1 to 50')
+        if repeats > 1:
+            # Repeats only add information if the replies can differ.
+            if self.generation.get('temperature', 1) == 0:
+                raise ValueError('repeats above 1 need a temperature above 0 (e.g. 0.7), or every repeat '
+                                 'is asked to give the same reply')
+            if 'seed' in self.generation:
+                raise ValueError('repeats above 1 need no fixed "seed" in generation, or the repeats can be identical')
         return self._validate_common()
 
     # Counts exactly how many model calls a scenario run makes.
     def estimate_scenarios(self, cases):
-        """Exact number of model calls: one per user message in every conversation, for every model."""
-        logical = sum(len(case.user_turns) for case in cases) * len(self.models)
-        return {'conversations': len(cases), 'models': self.models,
+        """Exact number of model calls: one per user message in every conversation, for every model and repeat."""
+        logical = sum(len(case.user_turns) for case in cases) * len(self.models) * self.repeats
+        return {'conversations': len(cases) * self.repeats, 'repeats': self.repeats, 'models': self.models,
                 'maximum_logical_calls_without_reuse': logical,
                 'maximum_http_attempts_with_retries': logical * (self.max_retries + 1),
                 'note': 'One call per user message (opening, pushback, proof). Retries may incur additional charges.'}

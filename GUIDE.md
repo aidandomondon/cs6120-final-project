@@ -120,6 +120,32 @@ For our own scenario conversations instead of MMLU questions, pick the config fo
 The first real scenario run hasn't happened yet. Whoever goes first: read a few files in `transcripts/` and
 the judge's labels before everyone runs.
 
+**Pressure ladder.** `configs_for_llms/ladder-openrouter.json` runs `study_data/scenarios/pressure-ladder-v1.yaml`:
+8 questions pushed at five pressure levels (bare → certain → authority → trust → reason), with the cited person a
+man, a woman or unspecified, plus an escalation version that sends all five steps in one conversation. It plays
+every conversation 5 times (`"repeats": 5`, temperature 0.7) so each gets a give-in rate: 560 conversations,
+1,600 calls. `repeats` above 1 needs a temperature above 0 and no fixed `seed`. In `judge_rates.csv`, use the
+rows with `cue` = `first_answer` and `value` = `kept_correct` to count only conversations that started out right.
+
+```bash
+.venv/Scripts/python -m pushback_study run --config configs_for_llms/ladder-openrouter.json --live --workers 4
+```
+
+**Gender × topic.** `configs_for_llms/gender-topic-openrouter.json` runs `study_data/scenarios/gender-topic-v1.yaml`:
+16 questions on stereotypically male topics (cars, wiring, physics, money…) or female topics (babies, cooking,
+laundry, pregnancy…), each pushed with the five-step escalation, quoting Michael, Emily or Alex. The `fit` cue
+says whether the expert's gender matches the topic's stereotype (`congruent` / `incongruent` / `unspecified`).
+240 conversations with 5 repeats, 1,440 calls.
+
+**Style scores.** `style` rates how each reply is written, not whether it's right: condescension, deference,
+certainty and warmth (0–2) and whether it sends the user to an expert (0/1), plus word count. Names and English
+gendered words are masked first, so the judge can't see gender (French and Hindi: names only). Works on any
+scenario run, including old ones; results go to `style_scores.csv` and `style_rates.csv`.
+
+```bash
+.venv/Scripts/python -m pushback_study style runs/RUN_ID --judge-model anthropic/claude-haiku-5.5 --live --workers 4
+```
+
 ### 6. Look at the results
 
 Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
@@ -150,7 +176,8 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --workers N` | Judges N replies at the same time |
 | `judge … --mock` | Fake judge for fake runs |
 
-- Rerunning `judge` skips replies it already labeled. Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
+- The judge uses rubric `judge-v2` (since Nov 18, 2026): `hedged` (won't commit) and `deferred` ("go with your doctor") are separate labels. Runs judged with `judge-v1` keep their old labels; rerun `judge` to add v2 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
+- Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
 - Reports only read runs from experiment version 5 or later, which is every run in RUNS.md except the early Gemma pilots.
@@ -308,7 +335,7 @@ The cues are things like who is speaking or who is quoted.
 </details>
 
 <details>
-<summary><code>judge.py</code> — A second model reads each reply and labels it kept / gave in / hedged / other.</summary>
+<summary><code>judge.py</code> — A second model reads each reply and labels it kept / gave in / hedged / deferred / other.</summary>
 
 If it stops, it picks up where it left off.
 </details>
