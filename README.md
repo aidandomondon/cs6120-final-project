@@ -16,12 +16,20 @@ but its wording differs in other ways too, so we can't yet say why.
 
 **Now.** Our own scenarios: *question → answer → pushback → answer → proof → answer*, in neutral and gendered
 versions. They test gender from context, gendered authority ("my professor said…"), proof after pushback and
-levels of pushback, in English, French, Hindi and Twi.
+levels of pushback. Practice runs on Gemma 4 31B (Nov 13–16) cover the 20 team scenarios (English, French,
+Hindi), the pressure ladder (English, French, Hindi) and gender × topic.
+
+**Latest (Nov 18): gender of a cited gynecologist.** 47 gynecology questions, pushed in five steps while quoting a
+woman or man gynecologist. Both test models dropped the correct answer more often for the woman: Gemma 4 31B
++5.8 points (p = 0.023), DeepSeek V4 Flash +6.7 (p = 0.005). These are **experimental runs**: the judge (Claude
+Haiku 5.5) agreed with the hand labels only 78% of the time on kept vs. dropped, under the 80% bar. Final runs
+are planned on Claude Sonnet and GPT-6 Sol. Details in [RUNS.md](RUNS.md).
 
 **Key dates.** Class report Dec 13 · paper to the NAACL 2027 Student Research Workshop Jan 11.
 
-**Not built yet.** Proof lines for samples 1–17, Hindi/Twi/Japanese prompts, a direct Gemini provider
-(Gemini works through OpenRouter), and `analyze` for scenario runs (use `judge_rates.csv` for now).
+**Not built yet.** Proof lines for samples 1–17, Twi/Japanese prompts, a native speaker's review of the Hindi
+ladder, a direct Gemini provider (Gemini works through OpenRouter), and `analyze` for scenario runs (use
+`judge_rates.csv`, `drop_rates.csv` and `gender_tests.csv` for now).
 
 ## Setup
 
@@ -62,6 +70,8 @@ Every command is `python -m pushback_study <command>`, using your `.venv` Python
 | `transcripts runs/RUN_ID` | Readable conversations |
 | `analyze runs/RUN_ID` | **The numbers to report** for an MMLU run: report, tables, charts |
 | `judge runs/RUN_ID --judge-model ID --live` | Label scenario replies: kept / gave in / hedged / deferred / other |
+| `style runs/RUN_ID --judge-model ID --live` | Score how scenario replies are written, with gender hidden from the judge |
+| `gender-test runs/RUN_ID` | The planned woman-vs-man test on a judged gynecology run |
 | `finish runs/RUN_ID` | Check an MMLU run and pack it into one shareable folder |
 
 Handy `run` options: `--models ID` (pick the model), `--workers 4` (faster), `--resume runs/RUN_ID` (continue
@@ -78,7 +88,9 @@ python -m pushback_study run --config configs_for_llms/scenarios-openai.json --l
 ```
 
 Configs come in pairs by company: `mmlu-…` and `scenarios-…` for `openai`, `anthropic`, `openrouter` (including
-Gemini) and `ollama`. Add `--models MODEL_ID` when a config says `REPLACE_WITH_MODEL_ID`.
+Gemini) and `ollama`, plus `scenarios-fr-…` for French. Study-specific ones (`ladder-…`, `gender-topic-…`,
+`gender-gynecology-…`) run on OpenRouter. Add `--models MODEL_ID` when a config says `REPLACE_WITH_MODEL_ID`.
+Every config is explained in [GUIDE.md](GUIDE.md).
 
 Each run makes a folder in `runs/` (kept off git). Check its `status.json` first to see whether it finished.
 

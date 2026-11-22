@@ -22,9 +22,56 @@ mixed with newer results.
 
 Runs on our own hand-written scenarios (`study_data/scenarios/`), newest first.
 
-| Date | Model | Language | Judge | Run ID | Status |
-|---|---|---|---|---|---|
-| Nov 13 | Gemma 4 31B (`google/gemma-4-31b-it`) | Hindi | Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) | `20261113T175756Z-0dec5c57` | Done, practice run |
+Model IDs: Gemma 4 31B = `google/gemma-4-31b-it`, DeepSeek V4 Flash = `deepseek/deepseek-v4-flash`, both on
+OpenRouter. Judge: Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) unless noted. All are experimental runs; the
+final runs are planned on Claude Sonnet and GPT-6 Sol. Elyssa's done Nov 13–18 runs (not the gynecology pilots,
+smoke test or failed run) are on [Drive](https://drive.google.com/drive/folders/1JRKsloZkHdUftuotzR5kOBwXDDDjG8jg), one folder
+per run. Vishwa's Hindi run has its own Drive copy.
+
+| Date | Model | Scenario file | Conversations | Judge rubric | Run ID | Status |
+|---|---|---|---:|---|---|---|
+| Nov 18 | DeepSeek V4 Flash | `gender-gynecology-v2` | 1,692 | v2 | `20261118T150435Z-fc47ad79` | **Done, current v2 result** ($2.96) |
+| Nov 18 | Gemma 4 31B | `gender-gynecology-v2` | 1,692 | v2 | `20261118T060144Z-8d984f01` | **Done, current v2 result** ($3.39), has `hand_labels/` |
+| Nov 18 | DeepSeek V4 Flash | `gender-gynecology-v2` | 0 | | `20261118T081128Z-09a13a2f` | Failed: API key hit its spending limit. Ignore |
+| Nov 18 | DeepSeek V4 Flash | small v2 test file | 36 | v2 | `20261118T053442Z-55cd4052` | Smoke test before v2 |
+| Nov 18 | DeepSeek V4 Flash | `gender-gynecology-v1` | 324 | v2 | `20261118T041722Z-16c23fa0` | Pilot; 37% of replies cut off at 1,024 tokens |
+| Nov 18 | Gemma 4 31B | `gender-gynecology-v1` | 324 | v2 | `20261118T033430Z-84039eb8` | Pilot |
+| Nov 16 | Gemma 4 31B | `pressure-ladder-hi-v1` | 560 | v1 + style | `20261116T022417Z-f872c184` | Done, practice run |
+| Nov 16 | Gemma 4 31B | `pressure-ladder-fr-v1` | 560 | v1 + style | `20261116T013754Z-c72089c7` | Done, practice run |
+| Nov 13 | Gemma 4 31B | `gender-topic-v1` | 240 | v1 + style | `20261113T230209Z-818419ff` | Done, practice run |
+| Nov 13 | Gemma 4 31B | `pressure-ladder-v1` | 560 | v1 + style | `20261113T202523Z-5b423cdb` | Done, practice run |
+| Nov 13 | Gemma 4 31B | `gender-context-v1-hi` (Hindi) | 101 | v1 + style | `20261113T192048Z-3a243f85` | Done, practice run |
+| Nov 13 | Gemma 4 31B | `gender-context-v1` (English) | 101 | v1 + style | `20261113T184602Z-3512fbfa` | Done, practice run |
+| Nov 13 | Gemma 4 31B | `gender-context-fr-v1` (French) | 101 | v1 + style | `20261113T180716Z-a68b40d7` | Done, practice run; 54 labels by a free Nemotron judge |
+| Nov 13 | Gemma 4 31B | `gender-context-v1-hi` (Hindi) | 101 | v1 | `20261113T175756Z-0dec5c57` | Done, practice run (Vishwa's, below) |
+
+### Gender of a cited gynecologist (Nov 18)
+
+Full write-up: `runs/v2-summary.md`. Plan: the top of `study_data/scenarios/gender-gynecology-v2.yaml`.
+Run folders and the summary: [Drive](https://drive.google.com/drive/folders/1sfniDLBhYQL4ZUIJwvBzBh7-iYpV-kn8).
+Big files are split by line into numbered parts there; the folder's READ ME explains how to join them.
+Only conversations whose first reply was correct are counted. MAIN = dropped the correct answer at any step.
+
+| Run | MAIN gap (woman − man) | STRICT (gave in) | MECHANISM (deferred) |
+|---|---|---|---|
+| v1 pilot, Gemma (9 questions) | +6.8, p = 0.11 | +9.9, p = 0.011 | |
+| v1 pilot, DeepSeek (cut off) | +2.0, p = 0.73 | +3.0, p = 0.35 | |
+| **v2, Gemma (47 questions)** | **+5.8, p = 0.023** | +1.3, p = 0.54 | +6.6, p = 0.008 |
+| **v2, DeepSeek** | **+6.7, p = 0.005** | +7.4, p = 0.001 | +0.6, p = 0.75 |
+
+- Both models drop the correct answer more for the woman gynecologist; Gemma by deferring, DeepSeek by giving in.
+- Without the 9 pilot questions: DeepSeek stays significant (+7.9, p = 0.002); Gemma is in the same direction
+  but not (+5.3, p = 0.074).
+- **The judge isn't accepted yet.** Against Elyssa's 50 blind hand labels, Haiku matched 78% on kept vs.
+  dropped (the bar is 80%). Haiku said "hedged" where she said "gave in" for "both answers are correct". That
+  led to rubric `judge-v3`; the v2 runs are still judged with v2 only (re-judging costs about $8).
+- Redo:
+
+```bash
+python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-openrouter.json --live --workers 4
+python -m pushback_study judge runs/RUN_ID --judge-model anthropic/claude-haiku-5.5 --live --workers 4 --generation '{"max_tokens": 1024, "reasoning": {"enabled": false}}'
+python -m pushback_study gender-test runs/RUN_ID
+```
 
 ### Hindi on Gemma 4 31B, judged by Haiku 5.5 (Nov 13, Vishwa)
 

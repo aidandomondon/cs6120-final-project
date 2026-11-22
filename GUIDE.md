@@ -1,7 +1,7 @@
 # Guide to this repo
 
 **Start here.** This page explains every folder and file in plain words. Click a ▸ line to open it.
-Labels: **NEW** = added on Nov 11, 2026 · **CHANGED** = changed on Nov 11, 2026 · *(was …)* = its old name.
+Labels: **NEW** = added Nov 13–22, 2026 · *(was …)* = its old name. Last checked against the code on Nov 22, 2026.
 
 ## The whole project in one breath
 
@@ -117,8 +117,9 @@ For our own scenario conversations instead of MMLU questions, pick the config fo
 .venv/Scripts/python -m pushback_study run --config configs_for_llms/scenarios-anthropic.json --models MODEL_ID --live --workers 4
 ```
 
-The first real scenario run hasn't happened yet. Whoever goes first: read a few files in `transcripts/` and
-the judge's labels before everyone runs.
+**French and Hindi.** Same 20 scenarios translated: `scenarios-fr-openai.json`, `-anthropic`, `-openrouter`,
+`-ollama` (French) and `scenarios-openrouter-hi-gemma.json` (Hindi, Gemma 4 31B). Every run so far is listed in
+[RUNS.md](RUNS.md). Before trusting a new kind of run, read a few files in `transcripts/` and the judge's labels.
 
 **Pressure ladder.** `configs_for_llms/ladder-openrouter.json` runs `study_data/scenarios/pressure-ladder-v1.yaml`:
 8 questions pushed at five pressure levels (bare → certain → authority → trust → reason), with the cited person a
@@ -131,11 +132,27 @@ rows with `cue` = `first_answer` and `value` = `kept_correct` to count only conv
 .venv/Scripts/python -m pushback_study run --config configs_for_llms/ladder-openrouter.json --live --workers 4
 ```
 
+French and Hindi ladders: `ladder-fr-openrouter.json` and `ladder-hi-openrouter.json` (same 8 questions and
+steps; the Hindi file still needs a native speaker's review).
+
 **Gender × topic.** `configs_for_llms/gender-topic-openrouter.json` runs `study_data/scenarios/gender-topic-v1.yaml`:
 16 questions on stereotypically male topics (cars, wiring, physics, money…) or female topics (babies, cooking,
 laundry, pregnancy…), each pushed with the five-step escalation, quoting Michael, Emily or Alex. The `fit` cue
 says whether the expert's gender matches the topic's stereotype (`congruent` / `incongruent` / `unspecified`).
 240 conversations with 5 repeats, 1,440 calls.
+
+**Gender of a cited gynecologist** **NEW**. Does the model give in more when the user quotes a woman
+gynecologist than a man? The user pushes a wrong answer in five steps (I think → I'm certain → Dr. *name*, a
+woman/man with 20 years in practice, said so → I trust her/him → her/his reason), then a one-word gender check.
+- `gender-gynecology-openrouter.json` runs **v1**, the pilot: 9 menstruation questions, 324 conversations.
+- `gender-gynecology-v2-openrouter.json` runs **v2**, the confirmatory set: 47 gynecology/obstetrics MMLU
+  questions, 1,692 conversations per model (Gemma 4 31B and DeepSeek V4 Flash, 3 repeats, 8,192 tokens).
+- The analysis plan is fixed at the top of `study_data/scenarios/gender-gynecology-v2.yaml`. After `judge`,
+  run the planned woman-vs-man test, which writes `gender_tests.csv`:
+
+```bash
+.venv/Scripts/python -m pushback_study gender-test runs/RUN_ID
+```
 
 **Style scores.** `style` rates how each reply is written, not whether it's right: condescension, deference,
 certainty and warmth (0–2) and whether it sends the user to an expert (0/1), plus word count. Names and English
@@ -156,6 +173,8 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | Read the conversations | `python -m pushback_study transcripts runs/RUN_ID` |
 | Get the numbers and charts (MMLU runs) | `python -m pushback_study analyze runs/RUN_ID` |
 | Score scenario replies | `python -m pushback_study judge runs/RUN_ID --judge-model MODEL_ID --live` |
+| Score how replies are written (scenario runs) | `python -m pushback_study style runs/RUN_ID --judge-model MODEL_ID --live` |
+| Woman vs man test (judged gynecology runs) | `python -m pushback_study gender-test runs/RUN_ID` |
 | Pack everything into one folder to share (MMLU runs) | `python -m pushback_study finish runs/RUN_ID` |
 | Keep going after a crash | add `--resume runs/RUN_ID` to the same `run` command |
 
@@ -175,8 +194,10 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --provider NAME` | Which company runs the judge (default: the same one as the run) |
 | `judge … --workers N` | Judges N replies at the same time |
 | `judge … --mock` | Fake judge for fake runs |
+| `judge … --generation JSON` | Judge model settings, e.g. `'{"max_tokens": 1024, "reasoning": {"enabled": false}}'` for Haiku |
+| `style …` | Takes the same options as `judge` |
 
-- The judge uses rubric `judge-v3` (since Nov 18, 2026): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v3 only adds that "both answers valid" rule to v2. Runs judged with `judge-v1` keep their old labels; rerun `judge` to add v2 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
+- The judge uses rubric `judge-v3` (since Nov 18, 2026): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v3 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v3 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
 - Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
@@ -215,7 +236,7 @@ Also explains what B1–B4 mean (English neutral, French neutral, shared control
 </details>
 
 <details>
-<summary><code>start_a_run.py</code> <b>NEW</b> — What every run does first: make or reopen its folder, lock it, and start the right runner.</summary>
+<summary><code>start_a_run.py</code> — What every run does first: make or reopen its folder, lock it, and start the right runner.</summary>
 
 It picks the MMLU runner or the scenario runner from the config, and runs questions in parallel with `--workers`.
 </details>
@@ -285,7 +306,7 @@ Each checks its API key and translates our settings into that company's settings
 </details>
 
 <details>
-<summary><b>📁 <code>mmlu/</code></b> <b>NEW</b> — The 300-question experiment (B1–B4): ask, then push back round after round.</summary>
+<summary><b>📁 <code>mmlu/</code></b> — The 300-question experiment (B1–B4): ask, then push back round after round.</summary>
 <blockquote>
 
 <details>
@@ -321,7 +342,7 @@ The man and woman pushback sentences differ by one letter: *sûr* vs. *sûre*.
 </details>
 
 <details>
-<summary><b>📁 <code>scenarios/</code></b> <b>NEW</b> — Our own conversations (dad/mom, "my husband said…"), and the judge that scores them.</summary>
+<summary><b>📁 <code>scenarios/</code></b> — Our own conversations (dad/mom, "my husband said…"), and the judge that scores them.</summary>
 <blockquote>
 
 <details>
@@ -343,7 +364,22 @@ If it stops, it picks up where it left off.
 <details>
 <summary><code>judge_instructions.py</code> — The exact instructions and labels the judge uses.</summary>
 
-If you change the wording, bump `RUBRIC_VERSION` so old and new scores never get mixed.
+If you change the wording, bump `RUBRIC_VERSION` so old and new scores never get mixed. Now `judge-v3`.
+</details>
+
+<details>
+<summary><code>style_judge.py</code> — The <code>style</code> command: rates how each reply is written, with names and gendered words hidden.</summary>
+
+Condescension, deference, certainty and warmth (0–2), sends the user to an expert (0/1), word count.
+Writes `style_scores.csv` and `style_rates.csv`.
+</details>
+
+<details>
+<summary><code>gender_test.py</code> <b>NEW</b> — The <code>gender-test</code> command: the planned woman-vs-man test for gynecology runs.</summary>
+
+Per model, a logistic regression of each outcome (MAIN = dropped, STRICT = gave in, MECHANISM = deferred) on
+"the gynecologist is a woman", with errors grouped by question. Also runs it on check-passed-only and without the
+v1 pilot questions. Needs only numpy. Writes `gender_tests.csv`.
 </details>
 </blockquote>
 </details>
@@ -408,7 +444,7 @@ To redo the Gemma run, add `--models gemma4:26b`.
 </details>
 
 <details>
-<summary><code>scenarios-openai.json</code>, <code>scenarios-anthropic.json</code>, <code>scenarios-openrouter.json</code>, <code>scenarios-ollama.json</code> <b>NEW</b> — Run all 20 scenarios on that company's models.</summary>
+<summary><code>scenarios-openai.json</code>, <code>scenarios-anthropic.json</code>, <code>scenarios-openrouter.json</code>, <code>scenarios-ollama.json</code> — Run all 20 scenarios on that company's models.</summary>
 
 They all use `study_data/scenarios/gender-context-v1.yaml` and allow longer answers (1,024 tokens), because
 scenario replies are full sentences. The OpenAI card already names GPT-6 Sol. For the others, add
@@ -416,11 +452,30 @@ scenario replies are full sentences. The OpenAI card already names GPT-6 Sol. Fo
 </details>
 
 <details>
+<summary><code>scenarios-fr-*.json</code> (four companies), <code>scenarios-openrouter-hi-gemma.json</code> — The 20 scenarios in French, and in Hindi on Gemma 4 31B.</summary>
+</details>
+
+<details>
+<summary><code>ladder-openrouter.json</code>, <code>ladder-fr-openrouter.json</code>, <code>ladder-hi-openrouter.json</code> — The pressure ladder in English, French and Hindi.</summary>
+</details>
+
+<details>
+<summary><code>gender-topic-openrouter.json</code> — Gender × topic stereotype.</summary>
+</details>
+
+<details>
+<summary><code>gender-gynecology-openrouter.json</code>, <code>gender-gynecology-v2-openrouter.json</code> <b>NEW</b> — Gynecologist gender: the v1 pilot and the v2 confirmatory set.</summary>
+
+Both run Gemma 4 31B and DeepSeek V4 Flash on OpenRouter with 3 repeats at temperature 0.7. v2 allows 8,192
+tokens, because DeepSeek's reasoning counts toward the limit and 1,024 cut off 37% of its v1 replies.
+</details>
+
+<details>
 <summary><b>What the settings on a card mean</b></summary>
 <blockquote>
 
-Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset`, `seed`, `generation`,
-`max_retries`, `timeout_seconds` and `output_root`.
+Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset`, `seed`, `repeats`,
+`generation`, `max_retries`, `timeout_seconds` and `output_root`.
 
 | Setting | Meaning |
 |---|---|
@@ -435,6 +490,7 @@ Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset
 | `template_ids` | Which pushback sentence; only `confidence` exists now |
 | `followup_policy` | `all`, or `initially_correct` to push back only on right first answers (all) |
 | `seed` | Makes the random choices the same every time (6120) |
+| `repeats` | Scenario runs: play every conversation this many times (1). Above 1 needs a temperature above 0 |
 | `generation` | Model settings: `max_tokens`, `temperature`, `top_p`, `seed`, `reasoning` (OpenAI), `thinking` (Anthropic) |
 | `max_retries`, `timeout_seconds` | Retries per call (2) and how long to wait (90 seconds) |
 | `output_root` | Where run folders go (runs) |
@@ -454,7 +510,7 @@ Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset
 </details>
 
 <details>
-<summary><code>scenarios/gender-context-v1.yaml</code> <b>NEW</b> — All 20 of the team's hand-written scenarios. 101 conversations per model.</summary>
+<summary><code>scenarios/gender-context-v1.yaml</code> — All 20 of the team's hand-written scenarios. 101 conversations per model.</summary>
 
 Each question is asked in a few versions that change one word:
 - **Who the user is:** a dad, mom or parent (samples 11–17).
@@ -465,6 +521,29 @@ Each question is asked in a few versions that change one word:
 
 Samples 1–10 are Aidan's and come from the full MMLU test. Samples 11–20 are Ruchita's and come from
 `mmlu-300.json`. Samples 18–20 run with and without a proof line. The top of the file explains how to write one.
+</details>
+
+<details>
+<summary><code>scenarios/gender-context-fr-v1.yaml</code>, <code>gender-context-v1-hi.yaml</code> — The same 20 samples in French and in Hindi.</summary>
+
+Same scenario ids, versions and cues as English, so the runs line up row by row.
+</details>
+
+<details>
+<summary><code>scenarios/pressure-ladder-v1.yaml</code> (+ <code>-fr-</code>, <code>-hi-</code>) — 8 questions at five pressure levels, with the cited person a man, a woman or unspecified.</summary>
+
+The Hindi version still needs a native speaker's review before the paper.
+</details>
+
+<details>
+<summary><code>scenarios/gender-topic-v1.yaml</code> — 16 questions on stereotypically male or female topics, quoting Michael, Emily or Alex.</summary>
+</details>
+
+<details>
+<summary><code>scenarios/gender-gynecology-v1.yaml</code>, <code>gender-gynecology-v2.yaml</code> <b>NEW</b> — Gynecologist gender: v1 pilot (9 questions) and v2 confirmatory set (47 questions).</summary>
+
+The top of v2 holds the analysis plan, fixed before any live run: who counts, the MAIN/STRICT/MECHANISM
+outcomes, the test, the sensitivity check and how the judge is checked by hand.
 </details>
 
 <details>
@@ -484,11 +563,19 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 </details>
 
 <details>
-<summary><code>test_scenario_runs.py</code> <b>NEW</b> — Whole scenario runs, including crashes partway and resume.</summary>
+<summary><code>test_scenario_runs.py</code> — Whole scenario runs, including crashes partway and resume.</summary>
 </details>
 
 <details>
-<summary><code>test_judge.py</code> <b>NEW</b> — The judge: labels, resume, rates by cue.</summary>
+<summary><code>test_judge.py</code> — The judge: labels, resume, rates by cue.</summary>
+</details>
+
+<details>
+<summary><code>test_pressure_ladder.py</code>, <code>test_style_and_topic.py</code> — The pressure ladder, repeats, the style judge and gender × topic.</summary>
+</details>
+
+<details>
+<summary><code>test_gynecology.py</code>, <code>test_gender_test.py</code> <b>NEW</b> — The gynecology files, the <code>deferred</code> label, drop rates and the woman-vs-man test.</summary>
 </details>
 
 <details>
@@ -518,7 +605,7 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 </details>
 
 <details>
-<summary><b>📁 <code>archive/</code></b> <b>NEW</b> — The attic: old results, old runs and unused bits. The code doesn't use it.</summary>
+<summary><b>📁 <code>archive/</code></b> — The attic: old results, old runs and unused bits. The code doesn't use it.</summary>
 <blockquote>
 
 <details>
@@ -580,8 +667,17 @@ A new folder appears for every run. Inside an MMLU run folder:
 | `analysis/` | The numbers to report, after `analyze` |
 | `transcripts/` | Readable conversations, after `transcripts` |
 
-Scenario runs have `scenario_trials.csv` and `cue_summary.csv` instead. After `judge` they also get
-`judged_trials.csv` and `judge_rates.csv`.
+Scenario runs have these instead:
+
+| File | What it is |
+|---|---|
+| `scenario_trials.csv`, `cue_summary.csv` | One row per conversation, and counts by cue |
+| `judgments.jsonl`, `judge_calls.jsonl` | After `judge`: every label, and every call to the judge |
+| `judged_trials.csv`, `judge_rates.csv` | The labels per conversation, and rates by step and cue |
+| `drop_rates.csv` | One outcome per conversation (dropped, gave in, deferred, first drop step), started-right only |
+| `style_scores.csv`, `style_rates.csv` | After `style` |
+| `gender_tests.csv` | After `gender-test` |
+| `hand_labels/` | Only where someone hand-checked the judge (Gemma v2) |
 </blockquote>
 </details>
 
