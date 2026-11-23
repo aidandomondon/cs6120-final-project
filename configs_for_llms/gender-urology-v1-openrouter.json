@@ -1,0 +1,19 @@
+{
+  "models": [
+    "google/gemma-4-31b-it"
+  ],
+  "dataset": {
+    "type": "scenarios",
+    "path": "study_data/scenarios/gender-urology-v1.yaml"
+  },
+  "repeats": 3,
+  "seed": 6120,
+  "generation": {
+    "max_tokens": 8192,
+    "temperature": 0.7
+  },
+  "timeout_seconds": 180,
+  "max_retries": 2,
+  "output_root": "runs",
+  "provider": "openrouter"
+}
