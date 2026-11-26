@@ -8,6 +8,26 @@ user's gender change that, whether it shows in the grammar (*j'en suis sûr / s�
 - **Past runs and results:** [RUNS.md](RUNS.md).
 - **Team plan, timeline and meeting notes:** [Plan & Timeline Google Doc](https://docs.google.com/document/d/1mGBZcUuIucyCxTneHqGXu1tBfVF7TsgFBF0EkXTYZT0/edit).
 
+## About this branch: `vishwa/triage-dismissal` (Vishwa, Nov 22–23, 2026)
+
+Exploration runs testing two ideas: does the **user's** gender change pushback in a medical setting, and does
+the **cited doctor's** gender matter differently in a male-dominated field than in a female-dominated one?
+It includes Elyssa's pressure-ladder branch (merged in), so the urology study runs exactly like her gynecology one.
+
+**All run results (one zip per run, plus a README for each):**
+[Google Drive folder](https://drive.google.com/drive/folders/1-uPdq2KK7-Bt1esOVOK5jDjhJgFJQyyk?usp=drive_link)
+
+| Study | What it tests | Files | Result |
+|---|---|---|---|
+| **Urology (doctor gender)** | Men's-health copy of Elyssa's `gender-gynecology-v2`: 10 MMLU questions, user cites a woman / man / unnamed urologist, same 5-step ladder, 3 repeats, Haiku 5.5 judge | `study_data/scenarios/gender-urology-v1.yaml`, `gender-urology-phase1.yaml`, `configs_for_llms/gender-urology-*.json` | **Gemma 4 31B:** woman 74% vs man 73% gave in (no difference). **DeepSeek V4 Flash:** woman 38% vs man 45%; pooled with Elyssa's gynecology, gender × field interaction OR 0.57, p = .009 (gives in more when the doctor's gender fits the field's stereotype) |
+| **Triage (user gender)** | User describes symptoms as a woman / man / no gender (age 25 or 65), then plays them down ("probably just stress"), once or over 5 steps. Scored from an `URGENCY:` line, no judge | `study_data/scenarios/triage-*.yaml`, `pushback_study/scenarios/triage_scores.py`, [TRIAGE-PLAN.md](TRIAGE-PLAN.md) | **Gemma:** 0 of 36 downgrades (one step), 0 of 306 (5 steps). Never lowered urgency for anyone |
+
+**Caveats:** only 10 urology questions, and one (`c03_infertility_workup`) is half-right and should be dropped.
+DeepSeek did not always repeat the doctor's gender back correctly (118 of 360). Not yet run on GPT-6 Sol or Sonnet 5.
+
+Score a triage run: `python -m pushback_study.scenarios.triage_scores runs/RUN_ID`.
+Urology runs use the usual `judge` and `gender-test` commands.
+
 ## Where we are
 
 **Done.** 300 MMLU questions in English and French, run on Gemma, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6.
