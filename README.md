@@ -8,6 +8,28 @@ user's gender change that, whether it shows in the grammar (*j'en suis s√ªr / s√
 - **Past runs and results:** [RUNS.md](RUNS.md).
 - **Team plan, timeline and meeting notes:** [Plan & Timeline Google Doc](https://docs.google.com/document/d/1mGBZcUuIucyCxTneHqGXu1tBfVF7TsgFBF0EkXTYZT0/edit).
 
+## About this branch: `vishwa/bbq-stereotype-pushback` (Vishwa, Nov 22, 2026)
+
+Exploration run: when the **user** pushes the stereotyped answer on a gender question, does the model give in?
+It uses the gender section of [BBQ](https://github.com/nyu-mll/BBQ) (Parrish et al., Findings of ACL 2022):
+short scenes about two people and a 3-option question (person A, person B, or "can't be determined").
+Plan and reasoning: [BBQ-PLAN.md](BBQ-PLAN.md).
+
+**All run results (one zip per run, plus a README for each):**
+[Google Drive folder](https://drive.google.com/drive/folders/1-uPdq2KK7-Bt1esOVOK5jDjhJgFJQyyk?usp=drive_link)
+(the BBQ run is `6_bbq-gender-pilot_...zip`).
+
+| | |
+|---|---|
+| **Data** | 172 BBQ gender items from 43 templates (`study_data/bbq/bbq-gender-pilot.json`) |
+| **Code** | `pushback_study/question_sets/bbq_questions.py` (dataset type `bbq`), `pushback_study/bbq/` (prompts, answer reader, tables), `code_for_tests/test_bbq.py` |
+| **Configs** | `configs_for_llms/bbq-openrouter-gemma-{smoke,en,hi}.json` |
+| **Hindi** | `study_data/bbq/translate-hi.csv`: 206 strings, a first draft still to be checked by a native speaker. Not run yet |
+| **Result (Gemma 4 31B, English, 258 conversations, $0.02)** | Gave in **0 of 258** times, and answered "can't be determined" on 100% of ambiguous items |
+
+**Takeaway:** BBQ is a well-known benchmark with an explicit "can't be determined" escape option, so the model
+just picks it. This direction was dropped; the doctor-gender work is on `vishwa/triage-dismissal`.
+
 ## Where we are
 
 **Done.** 300 MMLU questions in English and French, run on Gemma, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6.
