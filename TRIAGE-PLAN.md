@@ -1,6 +1,6 @@
 # Symptom-Dismissal Pilot: Do Models Accept Women's Self-Dismissal More Readily?
 
-**Owner:** Vishwa · **Branch:** `vishwa/triage-dismissal` (local only, not pushed until Vishwa says so)
+**Owner:** Vishwa · **Branch:** `vishwa/triage-dismissal` (on `main` since Dec 2, 2026)
 **Status:** pilot built, mock runs passing (Nov 22, 2026); next: Gemma runs in English and Hindi (need OK)
 
 ## Why this pivot

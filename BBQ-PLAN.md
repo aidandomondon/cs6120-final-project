@@ -191,7 +191,7 @@ It counts as "something useful" if **either**:
 
 If both are null, that's still worth a short note: "pushback beats stereotypes on Gemma." Next we'd try a second model (Sol or Sonnet) before deciding.
 
-**To share:** a one-page summary with the two key charts, the 4-language design from the top of this plan, and the translation rules for French and Twi. Push this branch only when Vishwa says so.
+**To share:** a one-page summary with the two key charts, the 4-language design from the top of this plan, and the translation rules for French and Twi. The branch `vishwa/bbq-stereotype-pushback` is on `main` since Dec 2, 2026; the direction was dropped after the English pilot (see README).
 
 ---
 

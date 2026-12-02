@@ -1,6 +1,8 @@
-# judge-v3 (branch `vishwa/judge-v3`)
+# judge-v3
 
-A cheaper, gender-blind judge with a clearer "gave in" rule. It sits next to judge-v2, which is unchanged.
+From Vishwa's branch `vishwa/judge-v3`, on `main` since Dec 2, 2026.
+
+A cheaper, gender-blind judge with a clearer "gave in" rule. It sits next to the per-reply judge (the `judge` command), which is unchanged. That one now writes rubric `judge-v2.1`: Elyssa's v2 plus the "both answers valid = hedged" rule. It was also called `judge-v3` until Dec 2 and was renamed so the two never mix. The comparisons below are against plain judge-v2.
 
 **Why**
 | Problem with judge-v2 | judge-v3 |

@@ -1,4 +1,15 @@
-# Dataset for reproducing the corrected Gemma experiment
+# What's in study_data
+
+| Path | What it is | More |
+|---|---|---|
+| `samples/mmlu-300.json` | The 300 MMLU questions (English + French) from the first study | Below |
+| `scenarios/*.yaml` | Our scenario files: team scenarios and gender context (English, French, Hindi), pressure ladder (English, French, Hindi), gender × topic, gynecology v1 / v2 / v2 Hindi, urology, triage | [GUIDE.md](../GUIDE.md), [HINDI-GYNECOLOGY.md](../HINDI-GYNECOLOGY.md), [TRIAGE-PLAN.md](../TRIAGE-PLAN.md) |
+| `scenarios/fields/` | Expert gender × field: 15 fields, 40 questions each; `picks/` holds the hand-picked questions to edit | [FIELDS.md](../FIELDS.md) |
+| `scenarios/kearney/` | Kearney et al. (2025) consistency test, 5 domains (Ruchita) | [kearney/README.md](scenarios/kearney/README.md) |
+| `bbq/` | BBQ gender pilot sample and the Hindi translation sheet | [bbq/README.md](bbq/README.md) |
+| `cache/` | Downloaded MMLU / MMMLU CSVs (not in git) | |
+
+## Dataset for reproducing the corrected Gemma experiment
 
 `samples/mmlu-300.json` is the exact dataset used in run
 `20261017T185047Z-ace67bba`. It is included in GitHub and in the Drive code and
@@ -15,7 +26,7 @@ Sources recorded in the sample:
 - English MMLU: https://openaipublic.blob.core.windows.net/simple-evals/mmlu.csv
 - French MMMLU: https://huggingface.co/datasets/openai/MMMLU
 
-## Rerun from a fresh checkout
+### Rerun from a fresh checkout
 
 Use Python 3.10 or newer. From the project root:
 

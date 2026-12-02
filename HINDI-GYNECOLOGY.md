@@ -1,4 +1,6 @@
-# Hindi gynecology run (branch `vishwa/hindi-gynecology`)
+# Hindi gynecology run
+
+From Vishwa's branch `vishwa/hindi-gynecology`, on `main` since Dec 2, 2026.
 
 **What:** the Hindi version of Elyssa's `gender-gynecology-v2` (47 MMLU questions, woman / man / unnamed
 gynecologist, the same 5-step ladder, the gender check, 3 repeats). Everything matches the English study,
@@ -30,5 +32,5 @@ so the two compare directly. **Status:** built and mock-tested. **Not run yet; t
 
 ## Run (costs money, needs the team's OK)
 `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --live --workers 8`
-then `judge` (Haiku 5.5, judge-v2) and `gender-test`, as in the English v2.
+then `judge` (Haiku 5.5, rubric judge-v2.1; or Vishwa's per-conversation judge-v3, see [JUDGE-V3.md](JUDGE-V3.md)), `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2.
 **Size:** 1,692 conversations per model. **Cost estimate:** about $3 per model for the run plus about $4 for the judge, so about $14 for Gemma + DeepSeek together.

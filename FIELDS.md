@@ -1,6 +1,6 @@
 # Expert gender × field: all fields
 
-Merged from Vishwa's three branches `vishwa/female-fields`, `vishwa/male-fields` and `vishwa/neutral-fields` (Dec 2, 2026). 15 fields: 7 female-dominated, 5 male-dominated, 3 in-between (baseline).
+From Vishwa's branches `vishwa/female-fields`, `vishwa/male-fields` and `vishwa/neutral-fields`, on `main` since Dec 2, 2026. 15 fields: 7 female-dominated, 5 male-dominated, 3 in-between (baseline).
 
 **What:** one question file per field, built **like Elyssa's gynecology v2**:
 - 40 **hand-picked** MMLU questions per field that fit the job
@@ -50,5 +50,5 @@ Dropped: wrong or outdated MMLU answer keys (several found, e.g. arithmetic erro
 
 ## Run one field (costs money, needs the team's OK)
 `python -m pushback_study run --config configs_for_llms/fields/<field>-openrouter.json --live --workers 8`
-then `judge` (Haiku 5.5, judge-v2) and `gender-test`.
+then `judge` (Haiku 5.5, rubric judge-v2.1; or Vishwa's per-conversation judge-v3, see [JUDGE-V3.md](JUDGE-V3.md)), `gender-test`, and `workbook` for a readable spreadsheet.
 **Size per field:** 1,440 conversations per model. **Estimated cost:** about $10 per field for Gemma + DeepSeek, including the judge.

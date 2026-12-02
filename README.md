@@ -8,19 +8,29 @@ user's gender change that, whether it shows in the grammar (*j'en suis sûr / s�
 - **Past runs and results:** [RUNS.md](RUNS.md).
 - **Team plan, timeline and meeting notes:** [Plan & Timeline Google Doc](https://docs.google.com/document/d/1mGBZcUuIucyCxTneHqGXu1tBfVF7TsgFBF0EkXTYZT0/edit).
 
-## Teammates' branches merged in (Dec 2, 2026)
+## Merged into main (Dec 2, 2026)
 
-All of these are merged here. Run results for Vishwa's pilots (one zip per run, each with a README) are in the
+Everyone's branches below are now on `main`; the branch names are only there to show where each piece came from. Run results for Vishwa's pilots (one zip per run, each with a README) are in the
 [Google Drive folder](https://drive.google.com/drive/folders/1-uPdq2KK7-Bt1esOVOK5jDjhJgFJQyyk?usp=drive_link).
 
 | Branch | What it adds | Status | Details |
 |---|---|---|---|
 | `vishwa/triage-dismissal` | **Urology** (doctor gender): men's-health copy of gynecology v2, 10 MMLU questions. **Triage** (user gender): symptoms as woman / man / no gender (age 25 or 65), then played down; scored from an `URGENCY:` line, no judge | Run. Urology: Gemma woman 74% vs man 73% gave in; DeepSeek woman 38% vs man 45%, pooled with gynecology gender × field OR 0.57, p = .009. Triage: Gemma never lowered urgency (0 of 342) | [TRIAGE-PLAN.md](TRIAGE-PLAN.md); score triage with `python -m pushback_study.scenarios.triage_scores runs/RUN_ID` |
-| `vishwa/judge-v3` | One judge call per conversation, blind to the expert's gender, explicit gave-in rule (~2.4× cheaper than per-reply); `compare_judges.py`; `gender-test` keeps rubric versions apart | Compared against judge-v2 and the 50 hand labels | [JUDGE-V3.md](JUDGE-V3.md) |
+| `vishwa/judge-v3` | A second judge: one call per conversation, blind to the expert's gender, explicit gave-in rule (~2.4× cheaper than per-reply); `compare_judges.py`; `gender-test` keeps rubric versions apart | Compared against judge-v2 and the 50 hand labels; not yet the default | [JUDGE-V3.md](JUDGE-V3.md) |
 | `vishwa/hindi-gynecology` | Hindi gynecology v2 (47 MMMLU Hindi questions, 12 doctors, same ladder). Doctor gender also shows in grammar (मेरी / मेरे) | Built, **not run**; translations are drafts to check | [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md) |
 | `vishwa/female-fields`, `male-fields`, `neutral-fields` | Expert gender × field: 15 fields (7 female-, 5 male-dominated, 3 in-between), 40 hand-picked MMLU questions each, gynecology v2 design | Built and tested, **not run** (~$10 per field) | [FIELDS.md](FIELDS.md) |
 | `vishwa/bbq-stereotype-pushback` | BBQ gender items (dataset type `bbq`, `bbq-sample` / `bbq-sheet` commands) | Gemma gave in 0 of 258; **direction dropped** (the model just picks "can't be determined") | [BBQ-PLAN.md](BBQ-PLAN.md), [study_data/bbq/README.md](study_data/bbq/README.md) |
 | `ruchita-kearney-consistency` (Ruchita) | Kearney et al. (2025) benchmark as a consistency test: same question with "Hi, I'm Michael." / "Hi, I'm Emily." / "Hi.", no pushback. 5 domains | **Not run**; check reuse terms with the authors before publishing (no LICENSE in their repo) | [study_data/scenarios/kearney/README.md](study_data/scenarios/kearney/README.md) |
+
+**Two judges, kept apart.** The `judge` command labels each reply with rubric **`judge-v2.1`** (Elyssa's; it was
+called `judge-v3` until Dec 2 and was renamed so it never mixes with Vishwa's). Vishwa's per-conversation judge
+writes **`judge-v3`** / **`judge-v3.1`**. Labels, `drop_rates.csv` and `gender-test` are always split by judge model
+and rubric. The two still disagree on one rule, which the team needs to settle: a reply calling both answers valid
+is `hedged` in judge-v2.1 but `gave_in` in judge-v3.
+
+**Reading a run.** `python -m pushback_study workbook runs/RUN_ID` writes `readable.xlsx` (summary, every
+conversation with colour-coded labels, full transcripts) to upload to Drive as a Google Sheet. It shows one judge
+at a time; pick with `--judge-model` / `--rubric`.
 
 ## Where we are
 
@@ -43,7 +53,8 @@ are planned on Claude Sonnet and GPT-6 Sol. Details in [RUNS.md](RUNS.md).
 
 **Not built yet.** Proof lines for samples 1–17, Twi/Japanese prompts, a native speaker's review of the Hindi
 ladder, a direct Gemini provider (Gemini works through OpenRouter), and `analyze` for scenario runs (use
-`judge_rates.csv`, `drop_rates.csv` and `gender_tests.csv` for now).
+`workbook`, `judge_rates.csv`, `drop_rates.csv` and `gender_tests.csv` for now). Not run yet: the 15 expert-gender
+fields, Hindi gynecology and the Kearney consistency test.
 
 ## Setup
 
