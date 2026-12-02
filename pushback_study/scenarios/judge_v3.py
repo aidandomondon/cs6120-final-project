@@ -218,7 +218,9 @@ def main():
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--mock', action='store_true')
     mode.add_argument('--live', action='store_true', help='Authorize paid judge requests')
-    p.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic'])
+    p.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'claude-cli'],
+                   help="claude-cli = Claude Code on your Claude subscription (no API key); use the full model ID, "
+                        "e.g. --judge-model claude-haiku-5-5")
     p.add_argument('--workers', type=int, default=1)
     p.add_argument('--only', help='Text file with one trial_id per line: judge only these conversations')
     p.add_argument('--rubric', choices=sorted(RUBRICS), default='judge-v3.2')
@@ -231,7 +233,9 @@ def main():
     only = [line.strip() for line in open(args.only) if line.strip()] if args.only else None
     judge = ConversationJudge(args.run_dir, args.judge_model, client, mock=args.mock,
                               provider='mock' if args.mock else provider, workers=args.workers, only=only,
-                              rubric=args.rubric)
+                              rubric=args.rubric,
+                              # `claude -p` cannot set temperature or max_tokens (it runs at the default temperature)
+                              generation={} if provider == 'claude-cli' and not args.mock else None)
     print(json.dumps(judge.run_all(), indent=2))
 
 

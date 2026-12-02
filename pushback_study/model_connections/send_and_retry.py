@@ -93,7 +93,7 @@ class ModelClient:
         self._model_lock = threading.Lock()
         if provider in PROVIDERS:
             PROVIDERS[provider].require_credentials()
-        self.interface = 'openai_direct' if provider == 'openai' else 'langchain'
+        self.interface = {'openai': 'openai_direct', 'claude-cli': 'claude_cli_subscription'}.get(provider, 'langchain')
 
     # Makes a client using the settings in a config.
     @classmethod

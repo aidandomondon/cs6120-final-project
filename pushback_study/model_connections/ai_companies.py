@@ -123,13 +123,27 @@ class OllamaProvider(ChatProvider):
                           client_kwargs={'timeout': timeout}, async_client_kwargs={'timeout': timeout}, **options)
 
 
-PROVIDERS = {p.name: p for p in (OpenRouterProvider(), OpenAIProvider(), AnthropicProvider(), OllamaProvider())}
+# Connects to Claude through the `claude` tool and your Claude subscription (no API key, nothing billed per call).
+class ClaudeCLIProvider(ChatProvider):
+    name = 'claude-cli'
+    allowed_generation = set()
+    generation_error = 'claude-cli cannot set temperature or max_tokens; use no generation settings'
+
+    # Makes the connection to the `claude` tool.
+    def build(self, model, generation, timeout, ollama):
+        from pushback_study.model_connections.claude_subscription import ClaudeCLIChatModel, require_claude
+        require_claude()
+        return ClaudeCLIChatModel(model, timeout)
+
+
+PROVIDERS = {p.name: p for p in (OpenRouterProvider(), OpenAIProvider(), AnthropicProvider(), OllamaProvider(),
+                                 ClaudeCLIProvider())}
 
 
 # Finds the company by its name, like "openai".
 def get_provider(name):
     if name not in PROVIDERS:
-        raise ValueError('provider must be openrouter, openai, anthropic or ollama')
+        raise ValueError('provider must be openrouter, openai, anthropic, ollama or claude-cli')
     return PROVIDERS[name]
 
 

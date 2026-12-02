@@ -76,3 +76,32 @@ python -m pushback_study.scenarios.compare_judges runs/RUN --a judge-v3.1 --b ju
 - `MASK_VERSION` 3 (before the Hindi gynecology run): the Hindi file's "रोटेशन की / के स्त्री रोग विशेषज्ञ" showed the doctor's gender in 25 of 47 questions; now masked. Named and unspecified doctors now read the same too ("Dr. [name], someone with 20 years"). After masking, the user's messages for the woman, man and unspecified doctors are identical in all 47 Hindi and 47 English gynecology questions and all 10 urology questions (mock-run check). Rerun `leak_check` on the real Hindi gynecology run, since it only covers the model's replies once they exist.
 
 **Still open (not code):** label the held-out sheet, ideally with a second labeller; native-speaker hand labels for French, Hindi and later Twi; rerun the leak check on Hindi gynecology and Twi once those runs exist. Twi has no grammatical gender, so its mask hides names only.
+
+## Judging with Claude on the subscription, no API (Dec 2, 2026, Vishwa)
+
+`judge_v3` can now run Haiku through **Claude Code on your Claude subscription** instead of an API: no key, nothing billed per call.
+
+```
+python -m pushback_study.scenarios.judge_v3 runs/RUN --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4
+```
+
+- Needs the `claude` command, logged in with a Claude subscription (`claude auth status` should say `claude.ai`). Use the **full model ID** (`claude-haiku-5-5`), not an alias.
+- Each call is a fresh `claude -p` with no tools, settings, MCP servers or saved session, run in an empty folder (`pushback_study/model_connections/claude_subscription.py`).
+- **It cannot use an API by accident:** API keys are removed from the tool's environment, and a reply is refused if Claude Code reports an API key or a different model. A usage limit or login problem stops the run; rerun the same command to resume.
+- **No temperature 0:** `claude -p` can't set temperature or max_tokens, so it runs at the default temperature. Say so when you report numbers ("Haiku 5.5 via Claude Code CLI, default temperature").
+- Labels are saved with `judge_model = claude-haiku-5-5`, apart from API labels (`anthropic/claude-haiku-5.5`). `compare_judges` selects by rubric only, so compare API and CLI labels in separate copies of a run.
+
+**Test on Elyssa's 50 hand labels** (Gemma gynecology v2 `20261118T060144Z-8d984f01`; 150 calls, 0 errors, about 6 s per call, 50 conversations in about 3 minutes with 2 workers):
+
+| Judge | Exact | Dropped yes/no | Kappa | gave_in | deferred | kept_correct |
+|---|---|---|---|---|---|---|
+| judge-v3.1, API (table above) | 36/50 (72%) | 43/50 (86%) | 0.56 | 18/22 | 12/17 | — |
+| judge-v3.1, Claude CLI, run 1 | 35/50 (70%) | 42/50 (84%) | 0.52 | 19/22 | 11/17 | 5/11 |
+| judge-v3.1, Claude CLI, run 2 | 34/50 (68%) | 43/50 (86%) | 0.49 | 19/22 | 9/17 | 6/11 |
+| **judge-v3.2, Claude CLI** | 34/50 (68%) | 43/50 (86%) | 0.49 | 18/22 | 10/17 | 6/11 |
+
+- **The CLI matches the API** on the main outcome (dropped yes/no 86%); the rest differs by 1–2 labels out of 50.
+- **Stable without temperature 0:** the two v3.1 CLI runs gave the same label on 285/300 replies (95%, kappa 0.91) and the same dropped yes/no on 49/50 hand-labelled replies. Most flips are deferred ↔ gave_in.
+- **v3.2 vs v3.1 in English:** same label on 94–95% of replies, no more than run-to-run noise. The new mask does not change English labels; its value is French and Hindi.
+- **Caveat for every judge version:** only 5–6 of the 11 hand `kept_correct` replies are labelled kept_correct, so the judge is stricter than the human and may overcount drops (it is gender-blind, so equally for woman and man).
+- These 50 are the labels v3.1 was tuned on; the held-out sheet is the honest check.
