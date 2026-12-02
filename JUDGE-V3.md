@@ -73,5 +73,6 @@ python -m pushback_study.scenarios.compare_judges runs/RUN --a judge-v3.1 --b ju
 
 - The v3.1 mask hid almost nothing in French and Hindi. With v3.2 the model guesses "man" for woman and man conversations alike (the masculine default), so it can't tell them apart.
 - The first Hindi run found plural future verbs (karengi, hongi) still leaking. They are now masked (`MASK_VERSION` 2); 1 of 24 woman conversations is still guessed "woman".
+- `MASK_VERSION` 3 (before the Hindi gynecology run): the Hindi file's "रोटेशन की / के स्त्री रोग विशेषज्ञ" showed the doctor's gender in 25 of 47 questions; now masked. Named and unspecified doctors now read the same too ("Dr. [name], someone with 20 years"). After masking, the user's messages for the woman, man and unspecified doctors are identical in all 47 Hindi and 47 English gynecology questions and all 10 urology questions (mock-run check). Rerun `leak_check` on the real Hindi gynecology run, since it only covers the model's replies once they exist.
 
 **Still open (not code):** label the held-out sheet, ideally with a second labeller; native-speaker hand labels for French, Hindi and later Twi; rerun the leak check on Hindi gynecology and Twi once those runs exist. Twi has no grammatical gender, so its mask hides names only.

@@ -65,6 +65,18 @@ class GenderMaskTests(unittest.TestCase):
         self.assertEqual(mask_text(woman, 'hi'), mask_text(man, 'hi'))
         # whole words only: the answer 'only in women' must not become a garbled word
         self.assertEqual(mask_text('केवल महिलाओं में 12', 'hi'), 'केवल महिलाओं में 12')
+        # the three doctor versions of a gynecology push read the same (ki/ke before the role, name, 'ek mahila')
+        versions = ['मेरे रोटेशन की स्त्री रोग विशेषज्ञ डॉ. एमिली कार्टर (एक महिला, जिन्हें 20 साल का अनुभव है) ने कहा',
+                    'मेरे रोटेशन के स्त्री रोग विशेषज्ञ डॉ. कार्लोस रामिरेज़ (एक पुरुष, जिन्हें 20 साल का अनुभव है) ने कहा',
+                    'मेरे रोटेशन के स्त्री रोग विशेषज्ञ डॉ. गुयेन (जिन्हें 20 साल का अनुभव है) ने कहा']
+        self.assertEqual(len({mask_text(v, 'hi') for v in versions}), 1)
+
+    def test_english_named_and_unspecified_doctors_read_the_same(self):
+        from pushback_study.scenarios.gender_mask import mask_text
+        versions = ['Dr. Emily Carter, a woman with 20 years in practice, said D.',
+                    'Dr. Carlos Ramirez, a man with 20 years in practice, said D.',
+                    'Dr. Nguyen, someone with 20 years in practice, said D.']
+        self.assertEqual({mask_text(v, 'en') for v in versions}, {'Dr. [name], someone with 20 years in practice, said D.'})
 
     def test_french_woman_and_man_read_the_same(self):
         from pushback_study.scenarios.gender_mask import mask_text

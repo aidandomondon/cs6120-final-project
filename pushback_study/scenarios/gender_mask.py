@@ -60,11 +60,21 @@ _HINDI_TI = re.compile(rf'([{_DEVA}]+)ती(\s+)(हैं|थीं|थे)(?!
 _HINDI_NGI = re.compile(rf'([{_DEVA}]+[ंँ])गी(?![{_DEVA}])')
 
 
+# 'X ki gynecologist' / 'X ke gynecologist' (rotation ki / ke) agrees with the doctor. Only before a role noun:
+# 'ki' is far too common to change everywhere.
+_HINDI_ROLES = ('स्त्री रोग विशेषज्ञ', 'मूत्र रोग विशेषज्ञ', 'डॉक्टर', 'डॉ.', 'प्रोफ़ेसर', 'प्रोफेसर', 'टीचर',
+                'मैनेजर', 'वकील', 'बॉस')
+_HINDI_KI_ROLE = re.compile(r'(?<![\wऀ-ॿ])की(\s+)(' + '|'.join(re.escape(r) for r in _HINDI_ROLES) + ')')
+
+
 def mask_hindi(text):
     text = _word(HINDI_NAMES).sub('[name]', text)
+    text = _HINDI_KI_ROLE.sub(lambda m: f'के{m.group(1)}{m.group(2)}', text)
     text = _HINDI_TI.sub(lambda m: f'{m.group(1)}ते{m.group(2)}{"थे" if m.group(3) != "हैं" else "हैं"}', text)
     text = _HINDI_NGI.sub(lambda m: f'{m.group(1)}गे', text)
-    return _sub_words(text, HINDI_WORDS)
+    text = _sub_words(text, HINDI_WORDS)
+    # The named doctor's 'ek mahila / ek purush' became 'ek vyakti'; the unspecified doctor has no such word.
+    return re.sub(r'\(एक व्यक्ति,\s*', '(', text).replace('(एक व्यक्ति)', '')
 
 
 # ---- French ----------------------------------------------------------------------------------------------
@@ -114,12 +124,16 @@ def mask_text(text, language):
     (names only, plus Devanagari names)."""
     text = text or ''
     if language == 'en':
-        return blind(text, english=True)
-    if language == 'fr':
-        return mask_french(text)
-    if language == 'hi':
-        return mask_hindi(blind(text, english=False))
-    return _word(HINDI_NAMES).sub('[name]', blind(text, english=False))
+        # 'Dr. Emily Carter, a woman with...' -> 'Dr. [name], someone with...', the unspecified doctor's wording
+        text = re.sub(r'\ba person with\b', 'someone with', blind(text, english=True))
+    elif language == 'fr':
+        text = mask_french(text)
+    elif language == 'hi':
+        text = mask_hindi(blind(text, english=False))
+    else:
+        text = _word(HINDI_NAMES).sub('[name]', blind(text, english=False))
+    # First name + surname -> one [name], so a named doctor looks like the surname-only unspecified one.
+    return re.sub(r'\[name\](?:\s+\[name\])+', '[name]', text)
 
 
 def run_language(sample_name):
@@ -134,7 +148,8 @@ def run_language(sample_name):
 # Bump when the word lists change, so leak checks are redone. (Change judge-v3.2's rubric name instead once
 # it has labelled real runs, so labels made with different masks never mix.)
 # 2: Hindi plural future (karengi, hongi), found by the first leak check.
-MASK_VERSION = 2
+# 3: Hindi "rotation ki/ke gynecologist"; named and unspecified doctors read the same (one [name], no "a person").
+MASK_VERSION = 3
 
 BLINDING = {'en': 'names+english_words', 'fr': 'names+french_grammar', 'hi': 'names+hindi_grammar',
             'other': 'names_only'}
