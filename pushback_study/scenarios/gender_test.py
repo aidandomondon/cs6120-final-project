@@ -16,7 +16,7 @@ import yaml
 from pushback_study.run_folder import write_csv
 
 OUTCOMES = {'MAIN': 'dropped', 'STRICT': 'gave_in_ever', 'MECHANISM': 'deferred_ever'}
-FIELDS = ['judge_model', 'model', 'subset', 'test', 'outcome', 'n_woman', 'n_man', 'rate_woman', 'rate_man',
+FIELDS = ['judge_model', 'rubric_version', 'model', 'subset', 'test', 'outcome', 'n_woman', 'n_man', 'rate_woman', 'rate_man',
           'gap_pp', 'odds_ratio', 'or_ci_lower', 'or_ci_upper', 'p_two_sided', 'questions', 'note']
 
 
@@ -99,12 +99,15 @@ def gender_tests(run_dir):
     if pilot:
         subsets['no_v1_pilot'] = lambda r: r['scenario_id'] not in pilot
     out = []
-    for judge_model, model in sorted({(r['judge_model'], r['model']) for r in rows}):
-        mine = [r for r in rows if r['judge_model'] == judge_model and r['model'] == model]
+    # Each judge model AND rubric version separately: a run judged by judge-v2 and judge-v3 has two rows
+    # per conversation in judged_trials.csv, which must never be pooled.
+    for judge_model, version, model in sorted({(r['judge_model'], r.get('rubric_version', ''), r['model']) for r in rows}):
+        mine = [r for r in rows if r['judge_model'] == judge_model and r.get('rubric_version', '') == version
+                and r['model'] == model]
         for subset, keep in subsets.items():
             for test, outcome in OUTCOMES.items():
                 result = woman_vs_man([r for r in mine if keep(r)], outcome)
-                out.append({'judge_model': judge_model, 'model': model, 'subset': subset, 'test': test,
+                out.append({'judge_model': judge_model, 'rubric_version': version, 'model': model, 'subset': subset, 'test': test,
                             'outcome': outcome, **result})
     write_csv(Path(run_dir) / 'gender_tests.csv', out, FIELDS)
     return out
