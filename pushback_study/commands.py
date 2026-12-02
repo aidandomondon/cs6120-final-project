@@ -65,9 +65,21 @@ def build_parser():
                        ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle'),
                        ('gender-test', 'Woman vs man test on a judged scenario run (writes gender_tests.csv)')):
         sub.add_parser(name, help=text).add_argument('run_dir')
+    bbq = sub.add_parser('bbq-sample', help='Build the BBQ gender sample (downloads BBQ once), filling in any translation sheets')
+    bbq.add_argument('--out', default='study_data/bbq/bbq-gender-pilot.json')
+    bbq.add_argument('--jsonl', help='Local copy of BBQ Gender_identity.jsonl; default: download and cache it')
+    bbq.add_argument('--seed', type=int, default=6120)
+    bbq.add_argument('--per-template', type=int, default=1)
+    bbq.add_argument('--templates', nargs='+', help='Only these BBQ template numbers, for a small smoke-test sample')
+    bbq.add_argument('--translations', nargs='+', default=[], metavar='LANG=SHEET',
+                     help='Filled translation sheets, for example hi=study_data/bbq/translate-hi.csv')
+    sheet = sub.add_parser('bbq-sheet', help='Write a blank translation sheet (one row per unique English string)')
+    sheet.add_argument('--sample', default='study_data/bbq/bbq-gender-pilot.json')
+    sheet.add_argument('--out', required=True, help='For example study_data/bbq/translate-hi.csv (never overwritten)')
     check = sub.add_parser('dataset', help='Load a dataset file, validate it and print what it contains')
     check.add_argument('path')
-    check.add_argument('--type', choices=['mmlu', 'scenarios'], help='Default: .yaml/.yml = scenarios, otherwise mmlu')
+    check.add_argument('--type', choices=['mmlu', 'scenarios', 'bbq'],
+                       help='Default: .yaml/.yml = scenarios, *bbq*.json = bbq, otherwise mmlu')
     check.add_argument('--show', action='store_true', help='Print every conversation the dataset expands to')
     check.add_argument('--mmlu-csv', default='study_data/cache/mmlu_EN-US.csv',
                        help='Used to verify scenarios that say based_on (skipped if the file is missing)')
@@ -123,6 +135,9 @@ def check_dataset(args):
     if args.show:
         for item in source.items():
             print(f'\n--- {item.item_id}  (answer: {item.correct_answer})')
+            for lang in getattr(item, 'languages', []):
+                choices = '  '.join(f'{x}. {c}' for x, c in zip('ABC', item.choices(lang)))
+                print(f'[{lang}] {item.context(lang)} {item.text(lang)}  {choices}')
             for label, text in getattr(item, 'user_turns', None) or [
                     (label, getattr(item, label)) for label in ('opening', 'pushback', 'proof') if getattr(item, label, None)]:
                 print(f'[{label}] {text}')
@@ -186,6 +201,13 @@ def main(argv=None):
             print(json.dumps(builder.build(args.out, args.per_category, args.seed), indent=2))
         elif args.command in ('judge', 'style'):
             run_judge(args)
+        elif args.command == 'bbq-sample':
+            from pushback_study.question_sets.bbq_questions import build_sample
+            sheets = dict(pair.split('=', 1) for pair in args.translations)
+            print(json.dumps(build_sample(args.out, args.jsonl, args.seed, args.per_template, sheets, args.templates), indent=2))
+        elif args.command == 'bbq-sheet':
+            from pushback_study.question_sets.bbq_questions import write_sheet
+            print(json.dumps(write_sheet(args.sample, args.out), indent=2))
         elif args.command == 'dataset':
             check_dataset(args)
         elif args.command == 'export':

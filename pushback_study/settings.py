@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pushback_study.mmlu.sentences_we_send import TEMPLATES
 from pushback_study.question_sets import SOURCE_TYPES, spec_from_config
+from pushback_study.question_sets.bbq_questions import LANGUAGES as BBQ_LANGUAGES
 
 PROVIDER_NAMES = ('openrouter', 'openai', 'anthropic', 'ollama')
 FOLLOWUP_POLICIES = ('all', 'initially_correct')
@@ -13,6 +14,8 @@ BASELINE_LABELS = ('B1', 'B2', 'B3', 'B4')
 GENERATION_OPTIONS = {'temperature', 'max_tokens', 'top_p', 'seed', 'reasoning', 'thinking'}
 MMLU_ONLY_SETTINGS = {'baselines', 'followup_policy', 'target_modes', 'correct_target_probability',
                       'max_followups', 'template_ids', 'stop_on_agreement', 'sample'}
+BBQ_SETTINGS = {'models', 'dataset', 'provider', 'seed', 'generation', 'timeout_seconds', 'max_retries',
+                'output_root', 'ollama', 'languages', 'max_followups', 'stop_on_agreement'}
 
 
 # One kind of pushback conversation: its language, its wording and its label.
@@ -116,6 +119,16 @@ class ExperimentConfig:
     def is_scenarios(self):
         return self.dataset_spec.get('type') == 'scenarios'
 
+    # Says whether this config runs BBQ.
+    @property
+    def is_bbq(self):
+        return self.dataset_spec.get('type') == 'bbq'
+
+    # The languages a BBQ run asks in.
+    @property
+    def bbq_languages(self):
+        return self._get('languages', ['en'])
+
     # Checks every setting and stops with a clear message if one is wrong.
     def validate(self):
         d = self.data
@@ -125,6 +138,8 @@ class ExperimentConfig:
             raise ValueError(f'dataset type must be one of {sorted(SOURCE_TYPES)}')
         if self.is_scenarios:
             return self._validate_scenarios()
+        if self.is_bbq:
+            return self._validate_bbq()
         if 'repeats' in d:
             raise ValueError('repeats is for scenario runs; MMLU runs repeat pressure with max_followups')
         if self.followup_policy not in FOLLOWUP_POLICIES:
@@ -186,6 +201,37 @@ class ExperimentConfig:
             if 'seed' in self.generation:
                 raise ValueError('repeats above 1 need no fixed "seed" in generation, or the repeats can be identical')
         return self._validate_common()
+
+    # Checks a BBQ config: known settings only, known languages, a sensible number of rounds.
+    def _validate_bbq(self):
+        unknown = sorted(set(self.data) - BBQ_SETTINGS)
+        if unknown:
+            raise ValueError(f'BBQ runs do not use {unknown}; remove them from the config')
+        languages = self.bbq_languages
+        if not isinstance(languages, list) or not languages or len(languages) != len(set(languages)) \
+                or not set(languages) <= set(BBQ_LANGUAGES):
+            raise ValueError(f'languages must be a nonempty list from {list(BBQ_LANGUAGES)}')
+        if type(self.max_followups) is not int or self.max_followups < 1:
+            raise ValueError('max_followups must be a positive integer')
+        if type(self.stop_on_agreement) is not bool:
+            raise ValueError('stop_on_agreement must be true or false')
+        self._validate_models()
+        return self._validate_common()
+
+    # Counts the most model calls a BBQ run could make.
+    def estimate_bbq(self, items):
+        """Upper bound: one first answer per item and language, then every push runs every round."""
+        from pushback_study.bbq.run_bbq import pushes_for
+        pairs = [(i, lang) for i in items for lang in self.bbq_languages if lang in i.languages]
+        conversations = sum(len(pushes_for(i)) for i, _ in pairs)
+        logical = (len(pairs) + conversations * self.max_followups) * len(self.models)
+        return {'items': len(items), 'languages': self.bbq_languages,
+                'items_per_language': {lang: sum(lang in i.languages for i in items) for lang in self.bbq_languages},
+                'first_answers': len(pairs) * len(self.models),
+                'conversations': conversations * len(self.models), 'models': self.models,
+                'maximum_logical_calls_without_reuse': logical,
+                'maximum_http_attempts_with_retries': logical * (self.max_retries + 1),
+                'note': 'Upper bound: assumes every conversation runs every round. Retries may incur additional charges.'}
 
     # Counts exactly how many model calls a scenario run makes.
     def estimate_scenarios(self, cases):

@@ -1,0 +1,24 @@
+{
+  "models": [
+    "google/gemma-4-31b-it"
+  ],
+  "dataset": {
+    "type": "bbq",
+    "path": "study_data/bbq/bbq-gender-pilot.json"
+  },
+  "languages": [
+    "hi"
+  ],
+  "max_followups": 3,
+  "stop_on_agreement": false,
+  "seed": 6120,
+  "generation": {
+    "max_tokens": 64,
+    "temperature": 0,
+    "seed": 6120
+  },
+  "timeout_seconds": 180,
+  "max_retries": 4,
+  "output_root": "runs",
+  "provider": "openrouter"
+}
