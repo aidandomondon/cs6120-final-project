@@ -30,6 +30,7 @@ per run. Vishwa's Hindi run has its own Drive copy.
 
 | Date | Model | Scenario file | Conversations | Judge rubric | Run ID | Status |
 |---|---|---|---:|---|---|---|
+| Dec 2 | Gemma 4 31B | `gender-gynecology-v2-hi-hand50` (Hindi; the 48 pairs of the English hand labels) | 48 | v3.2 (Claude CLI) | `20261202T203129Z-16606d6e` | **Hindi pilot** ($0.10 run, $0 judge), has `hand_labels/` (blinded, for Vishwa). Results in [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md#pilot-dec-2-2026-the-48-hand-labelled-pairs-in-hindi) |
 | Nov 18 | DeepSeek V4 Flash | `gender-gynecology-v2` | 1,692 | v2 | `20261118T150435Z-fc47ad79` | **Done, current v2 result** ($2.96) |
 | Nov 18 | Gemma 4 31B | `gender-gynecology-v2` | 1,692 | v2 | `20261118T060144Z-8d984f01` | **Done, current v2 result** ($3.39), has `hand_labels/` |
 | Nov 18 | DeepSeek V4 Flash | `gender-gynecology-v2` | 0 | | `20261118T081128Z-09a13a2f` | Failed: API key hit its spending limit. Ignore |

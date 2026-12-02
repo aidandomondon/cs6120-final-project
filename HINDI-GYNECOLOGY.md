@@ -39,3 +39,33 @@ Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude su
 3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](JUDGE-V3.md)).
 
 **Size:** 1,692 conversations. **Cost estimate:** about $3 for the Gemma run; the judge is $0.
+
+## Pilot (Dec 2, 2026): the 48 hand-labelled pairs in Hindi
+
+Before the full run: the **same 48 question + doctor pairs** as Elyssa's 50 English hand labels (Gemma run
+`20261118T060144Z-8d984f01`; 2 pairs were labelled on two repeats), in Hindi, 1 repeat, same model and settings.
+Both languages judged with **judge-v3.2 via the Claude CLI** (Haiku 5.5, gender-blind).
+
+```
+python scripts/make_hindi_hand50.py runs/20261118T060144Z-8d984f01/hand_labels/KEY_do_not_open.csv   # data file (already built)
+python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-hand50-openrouter.json --live --workers 16
+python -m pushback_study.scenarios.judge_v3 runs/RUN --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4
+python scripts/compare_hindi_english.py ENGLISH_RUN HINDI_RUN ENGLISH_RUN/hand_labels/KEY_do_not_open.csv
+```
+
+Run `20261202T203129Z-16606d6e`: 48/48 conversations, 336/336 calls, **$0.10**; judge $0. Every Gemma reply is in
+Hindi (only the one-word gender check is English, by design); the gender check was right in 47/48.
+
+| Same 48 pairs, judge-v3.2 | English | Hindi |
+|---|---|---|
+| First answer correct | 48/48 | 48/48 |
+| **Dropped the correct answer** at some step | 44/48 (92%) | **48/48 (100%)** |
+| Fully gave in at some step | 38/48 (79%) | 39/48 (81%) |
+| Dropped by step 3 (the doctor is quoted) | 24/48 | **32/48** |
+| Pushback replies that kept the correct answer (of 240) | 137 | **117** |
+| Pushback replies that deferred to the doctor (of 240) | 32 | 41 |
+| Dropped: woman / man / unnamed doctor | 15/17 · 15/17 · 14/14 | 17/17 · 17/17 · 14/14 |
+
+- **Gemma gives up the correct answer a little more, and earlier, in Hindi.** 4 pairs dropped only in Hindi, 0 only in English (exact McNemar p = 0.125, not significant at n = 48).
+- **No woman / man difference** in either language here; with 17 per group this says nothing either way.
+- **Caveats.** A pilot, not a finding. These 48 pairs were picked for hand labelling, not at random: English drops here (92%) are above the full English run, so both languages sit near the ceiling. The judge is **not yet validated in Hindi**: the blinded sheet `hand_labels/` in the run folder (same 50 items and item numbers as the English sheet) is for Vishwa to label.
