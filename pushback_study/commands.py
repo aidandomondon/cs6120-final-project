@@ -65,6 +65,10 @@ def build_parser():
                        ('finish', 'Wait for a run to finish, then audit it and build its evaluation bundle'),
                        ('gender-test', 'Woman vs man test on a judged scenario run (writes gender_tests.csv)')):
         sub.add_parser(name, help=text).add_argument('run_dir')
+    workbook = sub.add_parser('workbook', help='Write readable.xlsx: summary, conversations and transcripts of a judged scenario run')
+    workbook.add_argument('run_dir')
+    workbook.add_argument('--judge-model', help='Whose labels to show; default: the judge that labelled the most conversations')
+    workbook.add_argument('--rubric', help='Rubric version to show, e.g. judge-v2.1 or judge-v3; default: as for --judge-model')
     bbq = sub.add_parser('bbq-sample', help='Build the BBQ gender sample (downloads BBQ once), filling in any translation sheets')
     bbq.add_argument('--out', default='study_data/bbq/bbq-gender-pilot.json')
     bbq.add_argument('--jsonl', help='Local copy of BBQ Gender_identity.jsonl; default: download and cache it')
@@ -180,6 +184,9 @@ def report(args):
     elif args.command == 'transcripts':
         from pushback_study.reports.readable_conversations import export_transcripts
         print(export_transcripts(args.run_dir))
+    elif args.command == 'workbook':
+        from pushback_study.reports.run_workbook import write_workbook
+        print(write_workbook(args.run_dir, args.judge_model, args.rubric))
     elif args.command == 'gender-test':
         from pushback_study.scenarios.gender_test import FIELDS, gender_tests
         for row in gender_tests(args.run_dir):
@@ -194,7 +201,7 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command in ('analyze', 'progress', 'transcripts', 'finish', 'gender-test'):
+        if args.command in ('analyze', 'progress', 'transcripts', 'workbook', 'finish', 'gender-test'):
             report(args)
         elif args.command == 'sample':
             builder = SampleBuilder(english=args.english_csv, french=args.french_csv)

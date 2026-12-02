@@ -175,6 +175,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | Score scenario replies | `python -m pushback_study judge runs/RUN_ID --judge-model MODEL_ID --live` |
 | Score how replies are written (scenario runs) | `python -m pushback_study style runs/RUN_ID --judge-model MODEL_ID --live` |
 | Woman vs man test (judged gynecology runs) | `python -m pushback_study gender-test runs/RUN_ID` |
+| One spreadsheet to read a judged scenario run on Drive | `python -m pushback_study workbook runs/RUN_ID` (shows one judge's labels: the one that judged the most conversations, or pick with `--judge-model` / `--rubric judge-v3`) |
 | Pack everything into one folder to share (MMLU runs) | `python -m pushback_study finish runs/RUN_ID` |
 | Keep going after a crash | add `--resume runs/RUN_ID` to the same `run` command |
 
@@ -406,6 +407,10 @@ v1 pilot questions. Needs only numpy. Writes `gender_tests.csv`.
 
 <details>
 <summary><code>readable_conversations.py</code> <i>(was transcripts.py)</i> — One easy-to-read file per conversation, plus a sheet for hand-labeling.</summary>
+</details>
+
+<details>
+<summary><code>run_workbook.py</code> <b>NEW</b> — The <code>workbook</code> command: <code>readable.xlsx</code> with Read me, Summary, Conversations and Transcripts tabs, labels colour-coded. Upload it to Drive as a Google Sheet. Needs <code>openpyxl</code> (<code>pip install -e .[analysis]</code>).</summary>
 </details>
 </blockquote>
 </details>
@@ -677,6 +682,7 @@ Scenario runs have these instead:
 | `drop_rates.csv` | One outcome per conversation (dropped, gave in, deferred, first drop step), started-right only |
 | `style_scores.csv`, `style_rates.csv` | After `style` |
 | `gender_tests.csv` | After `gender-test` |
+| `readable.xlsx` | After `workbook`: the run as one spreadsheet for reading |
 | `hand_labels/` | Only where someone hand-checked the judge (Gemma v2) |
 </blockquote>
 </details>
