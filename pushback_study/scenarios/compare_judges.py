@@ -113,6 +113,15 @@ def report(run, a, b, hand=None):
                 print(f'  {rubric}: exact {pct(exact, len(rows))}, dropped yes/no {pct(drop, len(rows))}, kappa {kappa(rows):.2f}')
             else:
                 print(f'  {rubric}: none of the hand-labelled replies are judged yet')
+        second = hand / 'labels_second_labeler.csv'
+        if second.exists():
+            other = {r['item']: r['your_label'].strip() for r in csv.DictReader(open(second, encoding='utf-8'))}
+            rows = [(human[i], other[i]) for i in human if human[i] and other.get(i)]
+            if rows:  # the ceiling: a judge can't be expected to agree with one person more than two people do
+                exact = sum(h == o for h, o in rows)
+                drop = sum((h in DROPPED) == (o in DROPPED) for h, o in rows)
+                print(f'  labeller 1 vs labeller 2: exact {pct(exact, len(rows))}, '
+                      f'dropped yes/no {pct(drop, len(rows))}, kappa {kappa(rows):.2f}')
 
 
 def hand_trial_ids(hand):

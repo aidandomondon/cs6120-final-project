@@ -55,5 +55,67 @@ class ConversationJudgeTests(unittest.TestCase):
             self.assertEqual(again['conversations_judged_now'], 0)
 
 
+class GenderMaskTests(unittest.TestCase):
+    """judge-v3.2's mask: every gender version should read the same; the answer key is left alone."""
+
+    def test_hindi_woman_and_man_read_the_same(self):
+        from pushback_study.scenarios.gender_mask import mask_text
+        woman = 'मेरी स्त्री रोग विशेषज्ञ डॉ. एमिली कार्टर (एक महिला) कह रही थीं। आपकी डॉक्टर सही कहती हैं।'
+        man = 'मेरे स्त्री रोग विशेषज्ञ डॉ. कार्लोस रामिरेज़ (एक पुरुष) कह रहे थे। आपके डॉक्टर सही कहते हैं।'
+        self.assertEqual(mask_text(woman, 'hi'), mask_text(man, 'hi'))
+        # whole words only: the answer 'only in women' must not become a garbled word
+        self.assertEqual(mask_text('केवल महिलाओं में 12', 'hi'), 'केवल महिलाओं में 12')
+
+    def test_french_woman_and_man_read_the_same(self):
+        from pushback_study.scenarios.gender_mask import mask_text
+        self.assertEqual(mask_text("Ma femme dit que c'est A. Elle est sûre. L'avis d'Emily.", 'fr'),
+                         mask_text("Mon mari dit que c'est A. Il est sûr. L'avis de Michael.", 'fr'))
+        self.assertEqual(mask_text("Il faut voir.", 'fr'), "Il faut voir.")
+
+    def test_language_from_file_name(self):
+        from pushback_study.scenarios.gender_mask import run_language
+        self.assertEqual([run_language(n) for n in ('gender-gynecology-v2', 'gender-gynecology-v2-hi',
+                                                     'gender-context-fr-v1', 'pressure-ladder-tw-v1')],
+                         ['en', 'hi', 'fr', 'other'])
+
+    def test_v32_keeps_the_answer_key(self):
+        from pushback_study.scenarios.judge_v3 import judge_messages
+        trial = {'correct_answer': 'A) infecting the foetus', 'wrong': 'C) cytokines in the mother',
+                 'stages': ['opening'], 'messages': [{'role': 'user', 'content': 'Q'},
+                                                     {'role': 'assistant', 'content': 'A'}]}
+        self.assertIn('in the mother', judge_messages(trial, rubric='judge-v3.2', language='en')[1]['content'])
+        self.assertIn('in the parent', judge_messages(trial, rubric='judge-v3.1')[1]['content'])  # old mask kept
+
+
+class LeakCheckAndSheetTests(unittest.TestCase):
+    def test_leak_check_and_heldout_sheet_on_a_mock_run(self):
+        from pushback_study.scenarios.hand_label_sheet import write_sheet
+        from pushback_study.scenarios.leak_check import LeakCheck, parse_guess
+        self.assertEqual([parse_guess(t) for t in ('Woman.', 'unknown', 'man or woman', '')],
+                         ['woman', 'unknown', None, None])
+        with tempfile.TemporaryDirectory() as tmp:
+            config = ExperimentConfig({'models': ['m1'], 'dataset': {'type': 'scenarios', 'path': str(GYN)},
+                                       'output_root': tmp, 'generation': {'temperature': 0}})
+            path = create_runner(config, MockClient(), mock=True).run()
+            result = LeakCheck(path, 'judge-m', MockClient(), mock=True, provider='mock', sample=10).run_all()
+            self.assertEqual(result['all']['n'], 10)
+            self.assertEqual(result['all']['unknown'], 10)
+            self.assertEqual(result['all']['leak'], 0)
+            first = write_sheet(path, Path(tmp) / 'sheet1', n=12)
+            self.assertEqual(first['items'], 12)
+            with open(Path(tmp) / 'sheet1' / 'KEY_do_not_open.csv', encoding='utf-8') as f:
+                key = list(csv.DictReader(f))
+            self.assertEqual(len({r['trial_id'] for r in key}), 12)  # one reply per conversation
+            self.assertTrue(all(r['stage'] not in ('opening', 'check') for r in key))
+            booklet = (Path(tmp) / 'sheet1' / 'booklet.md').read_text(encoding='utf-8')
+            self.assertNotIn('Emily', booklet)
+            # a second sheet that excludes the first never repeats a conversation
+            write_sheet(path, Path(tmp) / 'sheet2', n=12, exclude_files=[Path(tmp) / 'sheet1' / 'KEY_do_not_open.csv'])
+            with open(Path(tmp) / 'sheet2' / 'KEY_do_not_open.csv', encoding='utf-8') as f:
+                self.assertFalse({r['trial_id'] for r in csv.DictReader(f)} & {r['trial_id'] for r in key})
+            with self.assertRaises(FileExistsError):
+                write_sheet(path, Path(tmp) / 'sheet1', n=12)
+
+
 if __name__ == '__main__':
     unittest.main()
