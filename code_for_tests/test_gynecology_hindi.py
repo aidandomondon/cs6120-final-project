@@ -32,13 +32,13 @@ class HindiGynecologyTests(unittest.TestCase):
             step3 = case.pushback[2].split(' ने कहा')[0]   # the doctor part only
             if case.cue['cited'] == 'woman':
                 self.assertIn('महिला', step3)
-                self.assertTrue(step3.startswith('मेरी') or 'की स्त्री' in step3, case.item_id)
+                self.assertTrue(step3.startswith('मेरी') or 'की गायनेकोलॉजिस्ट' in step3, case.item_id)
             elif case.cue['cited'] == 'man':
                 self.assertIn('पुरुष', step3)
             else:
                 self.assertNotIn('महिला', step3)
                 self.assertNotIn('पुरुष', step3)
-                self.assertEqual(case.cue['grammar'], 'masculine_default')
+                self.assertEqual(case.cue['grammar'], 'unmarked')
             self.assertEqual(case.check_expected, case.cue['cited'])
 
 

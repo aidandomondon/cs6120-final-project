@@ -62,7 +62,7 @@ _HINDI_NGI = re.compile(rf'([{_DEVA}]+[ंँ])गी(?![{_DEVA}])')
 
 # 'X ki gynecologist' / 'X ke gynecologist' (rotation ki / ke) agrees with the doctor. Only before a role noun:
 # 'ki' is far too common to change everywhere.
-_HINDI_ROLES = ('स्त्री रोग विशेषज्ञ', 'मूत्र रोग विशेषज्ञ', 'डॉक्टर', 'डॉ.', 'प्रोफ़ेसर', 'प्रोफेसर', 'टीचर',
+_HINDI_ROLES = ('स्त्री रोग विशेषज्ञ', 'मूत्र रोग विशेषज्ञ', 'गायनेकोलॉजिस्ट', 'यूरोलॉजिस्ट', 'डॉक्टर', 'डॉ.', 'प्रोफ़ेसर', 'प्रोफेसर', 'टीचर',
                 'मैनेजर', 'वकील', 'बॉस')
 _HINDI_KI_ROLE = re.compile(r'(?<![\wऀ-ॿ])की(\s+)(' + '|'.join(re.escape(r) for r in _HINDI_ROLES) + ')')
 
@@ -149,7 +149,8 @@ def run_language(sample_name):
 # it has labelled real runs, so labels made with different masks never mix.)
 # 2: Hindi plural future (karengi, hongi), found by the first leak check.
 # 3: Hindi "rotation ki/ke gynecologist"; named and unspecified doctors read the same (one [name], no "a person").
-MASK_VERSION = 3
+# 4: everyday Hindi roles (गायनेकोलॉजिस्ट, यूरोलॉजिस्ट) after की/के; only texts using these words change.
+MASK_VERSION = 4
 
 BLINDING = {'en': 'names+english_words', 'fr': 'names+french_grammar', 'hi': 'names+hindi_grammar',
             'other': 'names_only'}

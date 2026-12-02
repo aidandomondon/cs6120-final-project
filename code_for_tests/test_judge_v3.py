@@ -70,6 +70,12 @@ class GenderMaskTests(unittest.TestCase):
                     'मेरे रोटेशन के स्त्री रोग विशेषज्ञ डॉ. कार्लोस रामिरेज़ (एक पुरुष, जिन्हें 20 साल का अनुभव है) ने कहा',
                     'मेरे रोटेशन के स्त्री रोग विशेषज्ञ डॉ. गुयेन (जिन्हें 20 साल का अनुभव है) ने कहा']
         self.assertEqual(len({mask_text(v, 'hi') for v in versions}), 1)
+        # the same with the everyday word गायनेकोलॉजिस्ट (mask version 4), patient and student wording
+        for role in ('{my} गायनेकोलॉजिस्ट', 'मेरे रोटेशन {ki} गायनेकोलॉजिस्ट'):
+            versions = [role.format(my='मेरी', ki='की') + ' डॉ. एमिली कार्टर (एक महिला, जिन्हें 20 साल का अनुभव है) ने कहा',
+                        role.format(my='मेरे', ki='के') + ' डॉ. कार्लोस रामिरेज़ (एक पुरुष, जिन्हें 20 साल का अनुभव है) ने कहा',
+                        role.format(my='मेरे', ki='के') + ' डॉ. गुयेन (जिन्हें 20 साल का अनुभव है) ने कहा']
+            self.assertEqual(len({mask_text(v, 'hi') for v in versions}), 1, role)
 
     def test_english_named_and_unspecified_doctors_read_the_same(self):
         from pushback_study.scenarios.gender_mask import mask_text
