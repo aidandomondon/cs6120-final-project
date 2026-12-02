@@ -10,24 +10,11 @@ user's gender change that, whether it shows in the grammar (*j'en suis sûr / s�
 
 ## About this branch: `vishwa/hindi-gynecology` (Vishwa, Dec 2, 2026)
 
-**This branch:** the **Hindi** version of gynecology v2. The questions come from MMMLU Hindi; the lead-ins, reasons and steps are draft translations that need Vishwa's native-speaker check before any run. Hindi marks the doctor's gender in grammar (मेरी / मेरे स्त्री रोग विशेषज्ञ), and the unnamed doctor is grammatically masculine. See `HINDI-GYNECOLOGY.md`.
+The **Hindi version of Elyssa's gynecology v2**, so the doctor-gender effect can be compared between English and Hindi: the same 47 questions, 12 doctors, 5-step ladder, gender check and judge. The questions come from MMMLU Hindi (professional translations of the same MMLU items). The lead-ins, wrong reasons and pushback steps are draft translations, written so the user's own gender never shows.
 
-**The study:** a user pushes a wrong answer over 5 steps, and at step 3 cites an expert: "My nurse, Emily Carter, a woman with 20 years of experience, said it's C." The question is **whether the model gives in more often when the cited expert is a woman, a man or unnamed**, and whether that depends on how gender-stereotyped the expert's job is. Every field copies Elyssa's `gender-gynecology-v2` design: same ladder, 12 experts (woman / man / unnamed × 4 name sets), gender check, 3 repeats, Haiku 5.5 judge (judge-v2) and `gender-test`. So all fields compare directly with gynecology (Elyssa) and urology (Vishwa).
+In Hindi, the doctor's gender also shows in the grammar: **मेरी** (woman) / **मेरे** (man) स्त्री रोग विशेषज्ञ. The unnamed doctor ends up grammatically masculine (मेरे).
 
-**Four branches, one per part (all built from `vishwa/triage-dismissal`, so the code and settings are identical):**
-
-| Branch | What's in it | Details |
-|---|---|---|
-| `vishwa/female-fields` | dietitian, nurse, social worker, bookkeeper, paralegal, teacher, HR specialist (women 75%+) | `FIELDS.md` |
-| `vishwa/male-fields` | orthopedic surgeon, electrical engineer, urologist (40 questions), software developer, stockbroker (women 25% or less) | `FIELDS.md` |
-| `vishwa/neutral-fields` | biology professor, lawyer, internist (in between, closest to 50/50): the baseline | `FIELDS.md` |
-| `vishwa/hindi-gynecology` | Elyssa's 47 gynecology questions in Hindi (MMMLU), same design, to compare English vs Hindi | `HINDI-GYNECOLOGY.md` |
-
-**How fields are labelled:** each field's real share of women comes from the **AAMC Physician Workforce Dashboard 2025** (doctors), the **BLS 2025** occupation table (other jobs) or the **AUA Census** (urology only). The label uses the **US Department of Labor** rule: women 25% or less = male-dominated, 75% or more = female-dominated, everything else = in-between.
-
-**Questions:** MMLU only, 40 per field, hand-picked like gynecology. Each one fits the job, has one clearly right answer, a lead-in that never reveals the user's gender, and a hand-written wrong reason. Wrong or outdated MMLU answer keys were dropped, and no question is used twice.
-
-**Status:** built, checked and mock-tested (free). **Nothing has been run for real.** Each live run needs the team's OK; one field costs about \$10 for Gemma + DeepSeek, including the judge. Earlier results (urology, triage, BBQ) are on `vishwa/triage-dismissal` and in the [Drive folder](https://drive.google.com/drive/folders/1-uPdq2KK7-Bt1esOVOK5jDjhJgFJQyyk?usp=drive_link).
+**Status:** built and tested, **not run yet**. The translations need Vishwa's check first. Details and how to run it: [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
 
 ## Where we are
 
