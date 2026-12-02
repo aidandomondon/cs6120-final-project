@@ -29,6 +29,20 @@ checked with `leak_check.py`). Labels, `drop_rates.csv` and `gender-test` are al
 and rubric. **Decided Dec 2:** a reply calling both answers valid counts as `gave_in` (the judge-v3.x rule), so
 judge-v3.2 is the main judge and judge-v2.1 (which says `hedged`) is a robustness check only. See [JUDGE-V3.md](JUDGE-V3.md).
 
+## Current setup
+
+From Dec 2, 2026 until the team decides otherwise:
+
+| Step | What we use | Command |
+|---|---|---|
+| Run (the model being tested) | **Gemma 4 31B** (`google/gemma-4-31b-it`, OpenRouter) | `python -m pushback_study run --config CONFIG --models google/gemma-4-31b-it --live` |
+| Judge | **judge-v3.2**, Claude Haiku 5.5 through **Claude Code on the Claude subscription** (no API key, $0) | `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` |
+
+The judge needs the `claude` command logged in with a Claude subscription (`claude auth status` says `claude.ai`). It can't
+set temperature, so report it as "Haiku 5.5 via Claude Code CLI, default temperature". On the 50 gynecology hand labels it
+matched the API judge (dropped yes/no 86%); details in [JUDGE-V3.md](JUDGE-V3.md). Many configs also list DeepSeek V4
+Flash; `--models` runs Gemma only.
+
 **Reading a run.** `python -m pushback_study workbook runs/RUN_ID` writes `readable.xlsx` (summary, every
 conversation with colour-coded labels, full transcripts) to upload to Drive as a Google Sheet. It shows one judge
 at a time; pick with `--judge-model` / `--rubric`.

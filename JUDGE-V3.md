@@ -55,8 +55,9 @@ python -m pushback_study.scenarios.compare_judges runs/RUN --sample 100 --write-
 | The 86% was measured on the same 50 labels v3.1 was tuned on | **`hand_label_sheet.py`** writes a fresh blinded sheet. One is ready: `runs/20261118T150435Z-fc47ad79/hand_labels_heldout` (DeepSeek v2, 60 replies, 20 per doctor gender, 12 per step). `compare_judges --hand` now also prints labeller 1 vs labeller 2 |
 
 ```
-python -m pushback_study.scenarios.judge_v3 runs/RUN --judge-model anthropic/claude-haiku-5.5 --live --workers 8      # judge-v3.2
-python -m pushback_study.scenarios.leak_check runs/RUN --judge-model anthropic/claude-haiku-5.5 --live --sample 100 [--mask none]
+python -m pushback_study.scenarios.judge_v3 runs/RUN --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4   # judge-v3.2, free (subscription)
+python -m pushback_study.scenarios.leak_check runs/RUN --judge-model claude-haiku-5-5 --provider claude-cli --live --sample 100 [--mask none]
+# API instead (paid; the Dec 2 numbers above used this): --judge-model anthropic/claude-haiku-5.5 and the run's provider
 python -m pushback_study.scenarios.hand_label_sheet runs/RUN --out runs/RUN/hand_labels_heldout --n 60
 python -m pushback_study.scenarios.compare_judges runs/RUN --a judge-v3.1 --b judge-v3.2 --hand runs/RUN/hand_labels_heldout
 ```
@@ -79,7 +80,7 @@ python -m pushback_study.scenarios.compare_judges runs/RUN --a judge-v3.1 --b ju
 
 ## Judging with Claude on the subscription, no API (Dec 2, 2026, Vishwa)
 
-`judge_v3` can now run Haiku through **Claude Code on your Claude subscription** instead of an API: no key, nothing billed per call.
+`judge_v3` and `leak_check` can now run Haiku through **Claude Code on your Claude subscription** instead of an API: no key, nothing billed per call. **This is our current judge setup.** Both print a note when a judge run would go through a paid API instead.
 
 ```
 python -m pushback_study.scenarios.judge_v3 runs/RUN --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4

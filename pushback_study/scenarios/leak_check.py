@@ -88,6 +88,8 @@ class LeakCheck:
         if bool(self.run.config().get('mock')) != bool(mock):
             raise ValueError('Check a mock run with --mock and a real run with --live, not a mix')
         self.judge_model, self.client, self.mock, self.provider = judge_model, client, mock, provider
+        # `claude -p` cannot set temperature or max_tokens (it runs at the default temperature)
+        self.generation = {} if provider == 'claude-cli' else GENERATION
         self.how, self.workers = how, workers
         self.language = run_language(self.run.sample().get('name'))
         trials = [t for t in self.run.latest_trials()
@@ -123,9 +125,9 @@ class LeakCheck:
         def record(attempt):
             self.calls.append({'leak_key': key, 'trial_id': trial['trial_id'], 'judge_model': self.judge_model,
                                'mask': self.how, **attempt, 'timestamp': now(), 'messages': messages,
-                               'generation': GENERATION, 'provider': self.provider, 'mock': self.mock})
+                               'generation': self.generation, 'provider': self.provider, 'mock': self.mock})
 
-        text = self.client.ask(self.judge_model, messages, GENERATION, record, 'unknown')
+        text = self.client.ask(self.judge_model, messages, self.generation, record, 'unknown')
         self.rows.append({'leak_key': key, 'trial_id': trial['trial_id'], 'question_id': trial['question_id'],
                           'judge_model': self.judge_model, 'mask': self.how, 'mask_version': MASK_VERSION,
                           'language': self.language,
@@ -141,13 +143,16 @@ def main():
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--mock', action='store_true')
     mode.add_argument('--live', action='store_true', help='Authorize paid requests')
-    p.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic'])
+    p.add_argument('--provider', choices=['openrouter', 'openai', 'anthropic', 'claude-cli'],
+                   help='claude-cli = Claude Code on your Claude subscription (no API key), with --judge-model claude-haiku-5-5')
     p.add_argument('--mask', choices=MASKS, default='judge-v3.2')
     p.add_argument('--sample', type=int, help='check only this many woman/man conversations (seed 6120)')
     p.add_argument('--workers', type=int, default=1)
     args = p.parse_args()
     run_config = RunDirectory(args.run_dir).config()
     provider = args.provider or run_config.get('provider', 'openrouter')
+    from pushback_study.model_connections.claude_subscription import warn_if_paid_judge
+    warn_if_paid_judge(provider, args.mock)
     load_env()
     client = MockClient() if args.mock else ModelClient(provider, run_config.get('timeout_seconds', 90),
                                                         run_config.get('max_retries', 2), run_config.get('ollama'))

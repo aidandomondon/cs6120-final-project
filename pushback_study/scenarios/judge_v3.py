@@ -227,6 +227,8 @@ def main():
     args = p.parse_args()
     run_config = RunDirectory(args.run_dir).config()
     provider = args.provider or run_config.get('provider', 'openrouter')
+    from pushback_study.model_connections.claude_subscription import warn_if_paid_judge
+    warn_if_paid_judge(provider, args.mock)
     load_env()
     client = MockClient() if args.mock else ModelClient(provider, run_config.get('timeout_seconds', 90),
                                                         run_config.get('max_retries', 2), run_config.get('ollama'))

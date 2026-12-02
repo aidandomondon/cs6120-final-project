@@ -31,6 +31,10 @@ so the two compare directly. **Status:** built and mock-tested. **Not run yet; t
 3. Free check: `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --mock`
 
 ## Run (costs money, needs the team's OK)
-`python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --live --workers 8`
-then `judge` (Haiku 5.5, rubric judge-v2.1; or Vishwa's per-conversation judge-v3, see [JUDGE-V3.md](JUDGE-V3.md)), `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2.
-**Size:** 1,692 conversations per model. **Cost estimate:** about $3 per model for the run plus about $4 for the judge, so about $14 for Gemma + DeepSeek together.
+Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude subscription** judges (see [README](README.md#current-setup)).
+
+1. `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --models google/gemma-4-31b-it --live --workers 8`
+2. Judge, free: `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` (judge-v3.2 also hides Hindi grammatical gender)
+3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](JUDGE-V3.md)).
+
+**Size:** 1,692 conversations. **Cost estimate:** about $3 for the Gemma run; the judge is $0.

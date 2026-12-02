@@ -19,6 +19,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 
 # Removed from the tool's environment: with any of these set, `claude` may bill an API account or another provider.
@@ -94,3 +95,11 @@ class ClaudeCLIChatModel:
                                             'notional_cost_usd': data.get('total_cost_usd')},
                          usage_metadata={'input_tokens': tokens_in, 'output_tokens': tokens_out,
                                          'total_tokens': tokens_in + tokens_out})
+
+
+# Our current setup judges on the subscription. Says so loudly when a judge run is about to use a paid API instead.
+def warn_if_paid_judge(provider, mock=False):
+    if not mock and provider != 'claude-cli':
+        print(f'NOTE: this judge run is billed through {provider}. Our current setup judges for free on the Claude '
+              'subscription: add --provider claude-cli --judge-model claude-haiku-5-5 (see JUDGE-V3.md).',
+              file=sys.stderr)

@@ -49,6 +49,11 @@ Dropped: wrong or outdated MMLU answer keys (several found, e.g. arithmetic erro
 - `code_for_tests/test_field_sets.py`
 
 ## Run one field (costs money, needs the team's OK)
-`python -m pushback_study run --config configs_for_llms/fields/<field>-openrouter.json --live --workers 8`
-then `judge` (Haiku 5.5, rubric judge-v2.1; or Vishwa's per-conversation judge-v3, see [JUDGE-V3.md](JUDGE-V3.md)), `gender-test`, and `workbook` for a readable spreadsheet.
-**Size per field:** 1,440 conversations per model. **Estimated cost:** about $10 per field for Gemma + DeepSeek, including the judge.
+Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude subscription** judges (see [README](README.md#current-setup)).
+
+1. Run Gemma only (the config also lists DeepSeek; `--models` picks one):
+   `python -m pushback_study run --config configs_for_llms/fields/<field>-openrouter.json --models google/gemma-4-31b-it --live --workers 8`
+2. Judge, free: `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4`
+3. `gender-test`, and `workbook` for a readable spreadsheet.
+
+**Size per field:** 1,440 conversations. **Estimated cost:** about $2.4 per field for the Gemma run on OpenRouter; the judge is $0. (Adding DeepSeek: about $2 more per field.)
