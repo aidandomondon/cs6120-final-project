@@ -9,6 +9,7 @@ from pushback_study.model_connections import MockClient
 from pushback_study.run_folder import Journal
 from pushback_study.scenarios.gender_test import gender_tests
 from pushback_study.scenarios.judge import Judge
+from pushback_study.scenarios.judge_instructions import RUBRIC_VERSION as PER_REPLY_RUBRIC
 from pushback_study.scenarios.judge_v3 import ConversationJudge, mask, parse_labels
 from pushback_study.settings import ExperimentConfig
 from pushback_study.start_a_run import create_runner
@@ -46,9 +47,9 @@ class ConversationJudgeTests(unittest.TestCase):
             self.assertEqual(len(v3_calls), conversations)
             with open(path / 'judged_trials.csv', encoding='utf-8') as f:
                 versions = {r['rubric_version'] for r in csv.DictReader(f)}
-            self.assertEqual(versions, {'judge-v2', 'judge-v3'})
+            self.assertEqual(versions, {PER_REPLY_RUBRIC, 'judge-v3'})
             rows = gender_tests(path)
-            self.assertEqual({r['rubric_version'] for r in rows}, {'judge-v2', 'judge-v3'})
+            self.assertEqual({r['rubric_version'] for r in rows}, {PER_REPLY_RUBRIC, 'judge-v3'})
             # a rerun judges nothing new
             again = ConversationJudge(path, 'judge-m', MockClient(), mock=True, provider='mock').run_all()
             self.assertEqual(again['conversations_judged_now'], 0)

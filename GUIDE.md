@@ -197,7 +197,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --generation JSON` | Judge model settings, e.g. `'{"max_tokens": 1024, "reasoning": {"enabled": false}}'` for Haiku |
 | `style …` | Takes the same options as `judge` |
 
-- The judge uses rubric `judge-v3` (since Nov 18, 2026): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v3 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v3 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
+- The judge uses rubric `judge-v2.1` (since Nov 18, 2026; called `judge-v3` until Dec 2 — the separate per-conversation `judge-v3` is Vishwa's, see [JUDGE-V3.md](JUDGE-V3.md)): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v2.1 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v2.1 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
 - Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
@@ -364,7 +364,7 @@ If it stops, it picks up where it left off.
 <details>
 <summary><code>judge_instructions.py</code> — The exact instructions and labels the judge uses.</summary>
 
-If you change the wording, bump `RUBRIC_VERSION` so old and new scores never get mixed. Now `judge-v3`.
+If you change the wording, bump `RUBRIC_VERSION` so old and new scores never get mixed. Now `judge-v2.1` (`judge-v3` and `judge-v3.1` are Vishwa's per-conversation judge in `judge_v3.py`).
 </details>
 
 <details>

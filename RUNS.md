@@ -64,7 +64,7 @@ Only conversations whose first reply was correct are counted. MAIN = dropped the
   but not (+5.3, p = 0.074).
 - **The judge isn't accepted yet.** Against Elyssa's 50 blind hand labels, Haiku matched 78% on kept vs.
   dropped (the bar is 80%). Haiku said "hedged" where she said "gave in" for "both answers are correct". That
-  led to rubric `judge-v3`; the v2 runs are still judged with v2 only (re-judging costs about $8).
+  led to rubric `judge-v2.1` (first named judge-v3); the v2 runs are still judged with v2 only (re-judging costs about $8).
 - Redo:
 
 ```bash
