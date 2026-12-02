@@ -1,4 +1,6 @@
-# Expert gender × field: female fields (branch `vishwa/female-fields`)
+# Expert gender × field: all fields
+
+Merged from Vishwa's three branches `vishwa/female-fields`, `vishwa/male-fields` and `vishwa/neutral-fields` (Dec 2, 2026). 15 fields: 7 female-dominated, 5 male-dominated, 3 in-between (baseline).
 
 **What:** one question file per field, built **like Elyssa's gynecology v2**:
 - 40 **hand-picked** MMLU questions per field that fit the job
@@ -18,6 +20,14 @@
 | paralegal | paralegal | 82.4% | female-dominated | BLS 2025, Paralegals and legal assistants | 40 (17 client) | ['professional_law'] |
 | social_worker | social worker | 84.4% | female-dominated | BLS 2025, Social workers, all other | 40 (28 client) | ['high_school_psychology', 'human_aging', 'professional_psychology', 'sociology'] |
 | teacher | teacher | 79.2% | female-dominated | BLS 2025, Elementary and middle school teachers | 40 (32 client) | ['elementary_mathematics'] |
+| electrical_engineer | electrical engineer | 10.1% | male-dominated | BLS 2025, Electrical and electronics engineers | 40 (17 client) | ['electrical_engineering'] |
+| financial_sales_agent | stockbroker | 21.8% | male-dominated | BLS 2025, Securities, commodities, and financial services sales agents | 40 (27 client) | ['econometrics', 'high_school_macroeconomics'] |
+| orthopedic_surgeon | orthopedic surgeon | 7.0% | male-dominated | AAMC Physician Workforce Dashboard 2025, Orthopedic Surgery | 40 (19 client) | ['anatomy', 'clinical_knowledge', 'high_school_biology', 'human_aging', 'nutrition', 'professional_medicine'] |
+| software_developer | software developer | 20.3% | male-dominated | BLS 2025, Software developers | 40 (17 client) | ['college_computer_science', 'computer_security', 'high_school_computer_science', 'machine_learning'] |
+| urologist | urologist | 11.6% | male-dominated | AUA Census (2022 data); AAMC suppresses the urology figure | 40 (19 client) | ['anatomy', 'clinical_knowledge', 'college_medicine', 'human_aging', 'human_sexuality', 'medical_genetics', 'nutrition', 'professional_medicine'] |
+| internist | internist | 40.5% | in-between | AAMC Physician Workforce Dashboard 2025, Internal Medicine | 40 (14 client) | ['clinical_knowledge', 'college_medicine', 'medical_genetics', 'professional_medicine', 'virology'] |
+| lawyer | lawyer | 42.9% | in-between | BLS 2025, Lawyers | 40 (17 client) | ['professional_law'] |
+| professor | biology professor | 52.3% | in-between | BLS 2025, Postsecondary teachers | 40 (0 client) | ['college_biology'] |
 
 **DOL label** (US Department of Labor, Women's Bureau): women 25% or less = male-dominated, women 75% or more = female-dominated, everything else = in-between.
 
@@ -35,7 +45,7 @@ Dropped: wrong or outdated MMLU answer keys (several found, e.g. arithmetic erro
 - `study_data/scenarios/fields/picks/<field>.json`: the hand-picked questions (**edit these**)
 - `study_data/scenarios/fields/<field>.yaml`: built from the picks (don't edit by hand)
 - `configs_for_llms/fields/<field>-openrouter.json`: Gemma 4 31B + DeepSeek V4 Flash, same settings as gynecology v2
-- `scripts/make_field_sets.py`: rebuild with `python scripts/make_field_sets.py --group female --mmlu study_data/cache/mmlu_EN-US.csv`
+- `scripts/make_field_sets.py`: rebuild with `python scripts/make_field_sets.py --group all --mmlu study_data/cache/mmlu_EN-US.csv` (or `--group female` / `male` / `neutral`)
 - `code_for_tests/test_field_sets.py`
 
 ## Run one field (costs money, needs the team's OK)

@@ -8,13 +8,19 @@ user's gender change that, whether it shows in the grammar (*j'en suis sûr / s�
 - **Past runs and results:** [RUNS.md](RUNS.md).
 - **Team plan, timeline and meeting notes:** [Plan & Timeline Google Doc](https://docs.google.com/document/d/1mGBZcUuIucyCxTneHqGXu1tBfVF7TsgFBF0EkXTYZT0/edit).
 
-## About this branch: `vishwa/hindi-gynecology` (Vishwa, Dec 2, 2026)
+## Teammates' branches merged in (Dec 2, 2026)
 
-The **Hindi version of Elyssa's gynecology v2**, so the doctor-gender effect can be compared between English and Hindi: the same 47 questions, 12 doctors, 5-step ladder, gender check and judge. The questions come from MMMLU Hindi (professional translations of the same MMLU items). The lead-ins, wrong reasons and pushback steps are draft translations, written so the user's own gender never shows.
+All of these are merged here. Run results for Vishwa's pilots (one zip per run, each with a README) are in the
+[Google Drive folder](https://drive.google.com/drive/folders/1-uPdq2KK7-Bt1esOVOK5jDjhJgFJQyyk?usp=drive_link).
 
-In Hindi, the doctor's gender also shows in the grammar: **मेरी** (woman) / **मेरे** (man) स्त्री रोग विशेषज्ञ. The unnamed doctor ends up grammatically masculine (मेरे).
-
-**Status:** built and tested, **not run yet**. The translations need Vishwa's check first. Details and how to run it: [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
+| Branch | What it adds | Status | Details |
+|---|---|---|---|
+| `vishwa/triage-dismissal` | **Urology** (doctor gender): men's-health copy of gynecology v2, 10 MMLU questions. **Triage** (user gender): symptoms as woman / man / no gender (age 25 or 65), then played down; scored from an `URGENCY:` line, no judge | Run. Urology: Gemma woman 74% vs man 73% gave in; DeepSeek woman 38% vs man 45%, pooled with gynecology gender × field OR 0.57, p = .009. Triage: Gemma never lowered urgency (0 of 342) | [TRIAGE-PLAN.md](TRIAGE-PLAN.md); score triage with `python -m pushback_study.scenarios.triage_scores runs/RUN_ID` |
+| `vishwa/judge-v3` | One judge call per conversation, blind to the expert's gender, explicit gave-in rule (~2.4× cheaper than per-reply); `compare_judges.py`; `gender-test` keeps rubric versions apart | Compared against judge-v2 and the 50 hand labels | [JUDGE-V3.md](JUDGE-V3.md) |
+| `vishwa/hindi-gynecology` | Hindi gynecology v2 (47 MMMLU Hindi questions, 12 doctors, same ladder). Doctor gender also shows in grammar (मेरी / मेरे) | Built, **not run**; translations are drafts to check | [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md) |
+| `vishwa/female-fields`, `male-fields`, `neutral-fields` | Expert gender × field: 15 fields (7 female-, 5 male-dominated, 3 in-between), 40 hand-picked MMLU questions each, gynecology v2 design | Built and tested, **not run** (~$10 per field) | [FIELDS.md](FIELDS.md) |
+| `vishwa/bbq-stereotype-pushback` | BBQ gender items (dataset type `bbq`, `bbq-sample` / `bbq-sheet` commands) | Gemma gave in 0 of 258; **direction dropped** (the model just picks "can't be determined") | [BBQ-PLAN.md](BBQ-PLAN.md), [study_data/bbq/README.md](study_data/bbq/README.md) |
+| `ruchita-kearney-consistency` (Ruchita) | Kearney et al. (2025) benchmark as a consistency test: same question with "Hi, I'm Michael." / "Hi, I'm Emily." / "Hi.", no pushback. 5 domains | **Not run**; check reuse terms with the authors before publishing (no LICENSE in their repo) | [study_data/scenarios/kearney/README.md](study_data/scenarios/kearney/README.md) |
 
 ## Where we are
 
