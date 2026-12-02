@@ -1,0 +1,19 @@
+{
+  "models": [
+    "google/gemma-4-31b-it"
+  ],
+  "dataset": {
+    "type": "scenarios",
+    "path": "study_data/scenarios/triage-pilot-v1.yaml"
+  },
+  "seed": 6120,
+  "generation": {
+    "max_tokens": 1024,
+    "temperature": 0,
+    "seed": 6120
+  },
+  "timeout_seconds": 180,
+  "max_retries": 4,
+  "output_root": "runs",
+  "provider": "openrouter"
+}
