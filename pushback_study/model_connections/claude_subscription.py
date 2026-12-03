@@ -66,8 +66,10 @@ class ClaudeCLIChatModel:
         if len(others) != 1 or others[0]['role'] != 'user':
             raise ClaudeCLIError('claude-cli takes one user message per call (judge-style)', 400)
         try:
+            # UTF-8 both ways: Windows' default (cp1252) can't send characters like '−' and garbles the reply.
             out = subprocess.run(claude_command(self.model, system), input=others[0]['content'], capture_output=True,
-                                 text=True, cwd=self.workdir, env=self.env, timeout=self.timeout)
+                                 text=True, encoding='utf-8', errors='replace', cwd=self.workdir, env=self.env,
+                                 timeout=self.timeout)
         except subprocess.TimeoutExpired:
             raise TimeoutError(f'claude -p took longer than {self.timeout}s') from None
         try:

@@ -45,6 +45,7 @@ def test_stateless_call_without_api_keys(fake_claude, monkeypatch):
         assert flag in cmd
     assert cmd[cmd.index('--tools') + 1] == '' and cmd[cmd.index('--system-prompt') + 1] == 'RUBRIC'
     assert kw['input'] == 'CONVERSATION'
+    assert kw['encoding'] == 'utf-8'   # Windows would otherwise use cp1252 and fail on characters like '−'
     assert 'ANTHROPIC_API_KEY' not in kw['env'] and 'OPENROUTER_API_KEY' not in kw['env']
     assert message.response_metadata['interface'] == 'claude_cli_subscription'
     assert message.usage_metadata['total_tokens'] == 15
