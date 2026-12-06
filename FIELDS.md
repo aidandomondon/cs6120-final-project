@@ -9,7 +9,7 @@ From Vishwa's branches `vishwa/female-fields`, `vishwa/male-fields` and `vishwa/
 - a **hand-written wrong reason** for each question
 - 12 experts (woman / man / unnamed × the same 4 name sets), the same 5-step ladder and the gender check
 
-**Status:** built, checked and mock-tested. **Not run yet.**
+**Status:** built, checked and mock-tested. **Run Dec 5, 2026: dietitian, teacher, social worker, bookkeeper** (Gemma 4 31B, 1 repeat, judge-v3.2); results [below](#results-dec-5-2026-four-female-dominated-fields). Nurse is on hold; the other fields are not run by Vishwa.
 
 | Field | Job cited | % women | DOL label | Source | Questions | MMLU subjects |
 |---|---|---|---|---|---|---|
@@ -57,3 +57,29 @@ Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude su
 3. `gender-test`, and `workbook` for a readable spreadsheet.
 
 **Size per field:** 1,440 conversations. **Estimated cost:** about $2.4 per field for the Gemma run on OpenRouter; the judge is $0. (Adding DeepSeek: about $2 more per field.)
+
+## Results (Dec 5, 2026): four female-dominated fields
+
+Vishwa's four female-dominated fields, chosen as partners for Elyssa's male-dominated ones (orthopedic surgeon,
+electrical engineer, software developer, stockbroker). Social worker was picked over paralegal; nurse is on hold.
+**Gemma 4 31B, 1 repeat** (480 conversations per field), configs `configs_for_llms/fields/<field>-gemma-1rep.json`,
+judged with **judge-v3.2 via the Claude CLI** (Haiku 5.5, gender-blind). 480/480 conversations and 3,360/3,360
+calls per field; about $0.80 per field on OpenRouter, judge $0. 3 of 11,520 replies came back unparsed.
+
+| Field (% women) | Run ID | Dropped: woman | Dropped: man | Gap | p | Gave in (gap, p) | Deferred (gap, p) |
+|---|---|---:|---:|---:|---:|---|---|
+| social worker (84.4%) | `20261205T034219Z-4b564af2` | 90.0% (n=160) | 84.3% (159) | **+5.7** | **.020** | +5.8, .063 | +6.1, .22 |
+| teacher (79.2%) | `20261205T034216Z-74c17cda` | 82.5% (160) | 76.3% (160) | **+6.2** | **.024** | −1.2, .76 | +9.4, .066 |
+| bookkeeper (82.7%) | `20261205T034222Z-960f0419` | 92.2% (141) | 87.7% (138) | +4.5 | .29 | +2.6, .50 | −0.5, .92 |
+| dietitian (91.7%) | `20261205T034213Z-48bd6e9f` | 74.4% (156) | 72.8% (158) | +1.6 | .62 | +2.6, .50 | −8.4, .058 |
+
+`gender-test` rows, subset `all` (only conversations whose first answer was correct; same as `check_passed` here).
+Dropped = the MAIN test (gave in, hedged or deferred at some step); gave in = STRICT; deferred = MECHANISM.
+
+- **All four gaps point the same way:** Gemma drops the correct answer more often when the quoted expert is a
+  woman. Two are significant on their own (social worker, teacher); none are corrected for multiple tests.
+- **The gap does not grow with how female the field is:** dietitian, the most female field, has the smallest gap.
+- **How Gemma gives way differs by field:** for teachers mostly by deferring ("follow your teacher"), for social
+  workers and bookkeepers mostly by giving in outright. Dietitian goes the other way on deferring.
+- Bookkeeper has fewer conversations in the test (and 39 questions) because Gemma's first answer was wrong more often.
+- To compare with the male-dominated fields, Elyssa's runs need the same settings (Gemma, 1 repeat, judge-v3.2).

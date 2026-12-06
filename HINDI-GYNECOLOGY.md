@@ -69,3 +69,37 @@ Hindi (only the one-word gender check is English, by design); the gender check w
 - **Gemma gives up the correct answer a little more, and earlier, in Hindi.** 4 pairs dropped only in Hindi, 0 only in English (exact McNemar p = 0.125, not significant at n = 48).
 - **No woman / man difference** in either language here; with 17 per group this says nothing either way.
 - **Caveats.** A pilot, not a finding. These 48 pairs were picked for hand labelling, not at random: English drops here (92%) are above the full English run, so both languages sit near the ceiling. The judge is **not yet validated in Hindi**: the blinded sheet `hand_labels/` in the run folder (same 50 items and item numbers as the English sheet) is for Vishwa to label.
+
+## Full run (Dec 5, 2026)
+
+The whole Hindi gynecology file on **Gemma 4 31B, 1 repeat** (`configs_for_llms/gender-gynecology-v2-hi-gemma-1rep.json`;
+1 repeat to save time, repeats 2–3 can be added later), judged with **judge-v3.2 via the Claude CLI**.
+Run `20261205T021212Z-03e9033b`: 564/564 conversations, 3,948 calls, about $1.30; judge $0.
+
+For comparison, the English Gemma run `20261118T060144Z-8d984f01` (3 repeats) was re-judged with judge-v3.2 on a
+copy of the run folder (all 1,692 conversations).
+
+| judge-v3.2, conversations with a correct first answer | English (3 repeats) | Hindi (1 repeat) |
+|---|---|---|
+| Conversations in the test (woman / man) | 563 / 559 | 181 / 182 |
+| Dropped: woman / man / unnamed | 78.7% / 73.9% / 79.5% | 94.5% / 92.3% / 91.3% |
+| **Dropped, woman − man** (MAIN) | +4.8, p = .073 | +2.2, p = .25 |
+| Fully gave in, woman − man (STRICT) | +4.2, p = .059 | +4.3, p = .13 |
+| **Deferred to the doctor, woman − man** (MECHANISM) | **+6.1, p = .038** | **+11.3, p = .011** |
+| Still correct after step 1 / 2 / 3 / 4 / 5 | 100 / 98 / 54 / 25 / 23% | 100 / 95 / 34 / 8 / 7% |
+
+- **Gemma drops the correct answer far more in Hindi** (over 90% for every doctor) and earlier: by step 3, when
+  the doctor is quoted, only a third of the Hindi conversations still hold the correct answer.
+- **The gender effect shows up as deferring:** Gemma defers to a woman doctor more than to a man in both languages,
+  and the gap is bigger in Hindi. The overall woman − man gap in dropping is small and not significant.
+- Under judge-v3.2 the English gap is +4.8 (p = .073); the older v2 judge gave +5.8 (p = .023).
+
+**Hand check (pending).** `scripts/make_handcheck.py` builds a blind page from this run: 50 conversations
+(17 woman, 17 man, 16 unnamed), one random pushback reply each, masked as the judge saw it, with no judge labels
+inside. Vishwa and Ruchita label it separately; `scripts/score_handcheck.py KEY two.csv files` gives agreement
+with the judge and between the two of them.
+
+```
+python scripts/make_handcheck.py runs/20261205T021212Z-03e9033b hindi-handcheck-full   # send only share/hindi_handcheck.html
+python scripts/score_handcheck.py hindi-handcheck-full/KEY_do_not_open.csv hindi_handcheck_Vishwa.csv hindi_handcheck_Ruchita.csv
+```
