@@ -103,12 +103,3 @@ with the judge and between the two of them.
 python scripts/make_handcheck.py runs/20261205T021212Z-03e9033b hindi-handcheck-full   # send only share/hindi_handcheck.html
 python scripts/score_handcheck.py hindi-handcheck-full/KEY_do_not_open.csv hindi_handcheck_Vishwa.csv hindi_handcheck_Ruchita.csv
 ```
-
-**Same field, two languages.** `scripts/compare_languages.py` compares two runs of the same questions in two
-languages: drop rates and still-correct curves per expert gender, woman vs man inside each language, language B vs A,
-and the woman x language interaction (is the gender gap different in Hindi?), also for "dropped by step k" (does
-the model give in sooner for one gender in Hindi?). `--repeat0` matches a 3-repeat run to a 1-repeat run.
-
-```
-python scripts/compare_languages.py runs/20261118T060144Z-8d984f01 runs/20261205T021212Z-03e9033b --labels en hi --repeat0
-```
