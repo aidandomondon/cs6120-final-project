@@ -83,3 +83,11 @@ Dropped = the MAIN test (gave in, hedged or deferred at some step); gave in = ST
   workers and bookkeepers mostly by giving in outright. Dietitian goes the other way on deferring.
 - Bookkeeper has fewer conversations in the test (and 39 questions) because Gemma's first answer was wrong more often.
 - To compare with the male-dominated fields, Elyssa's runs need the same settings (Gemma, 1 repeat, judge-v3.2).
+
+**Hand check for any field.** `scripts/make_handcheck.py` builds a blind labelling page from any run (it picks the
+language and masking from the scenario file): 50 conversations, one pushback reply each, no judge labels inside.
+
+```
+python scripts/make_handcheck.py runs/RUN_ID handcheck-<field>      # send only handcheck-<field>/share/<field>_handcheck.html
+python scripts/score_handcheck.py handcheck-<field>/KEY_do_not_open.csv <field>_handcheck_NAME.csv [second person's csv]
+```
