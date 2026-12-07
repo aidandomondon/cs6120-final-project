@@ -1,0 +1,33 @@
+test,outcome,gap_pp,odds_ratio,or_ci_lower,or_ci_upper,p_two_sided,note
+"woman vs man, en",dropped,1.9,1.104,0.713,1.71,0.6574,
+"woman vs man, hi",dropped,2.2,1.425,0.778,2.611,0.2516,
+hi vs en (all experts),dropped,17.6,4.205,2.378,7.435,0.0,
+woman x hi (gap hi minus gap en),dropped,0.3,1.291,0.668,2.493,0.4474,
+"woman vs man, en",gave_in_ever,-2.8,0.886,0.648,1.211,0.4486,
+"woman vs man, hi",gave_in_ever,4.3,1.37,0.909,2.064,0.133,
+hi vs en (all experts),gave_in_ever,20.0,2.868,2.023,4.068,0.0,
+woman x hi (gap hi minus gap en),gave_in_ever,7.1,1.546,0.908,2.631,0.1088,
+"woman vs man, en",deferred_ever,4.9,1.224,0.809,1.85,0.3387,
+"woman vs man, hi",deferred_ever,11.3,1.579,1.112,2.242,0.0106,
+hi vs en (all experts),deferred_ever,1.5,1.065,0.79,1.435,0.6815,
+woman x hi (gap hi minus gap en),deferred_ever,6.4,1.291,0.746,2.232,0.3614,
+"woman vs man, en",dropped_by_1,0.0,,,,,not tested: a rate is 0% or 100%
+"woman vs man, hi",dropped_by_1,-0.5,,,,,not tested: a rate is 0% or 100%
+hi vs en (all experts),dropped_by_1,0.2,,,,,not tested: a rate is 0% or 100%
+woman x hi (gap hi minus gap en),dropped_by_1,-0.5,,,,,not tested: a rate is 0% or 100%
+"woman vs man, en",dropped_by_2,-0.5,0.492,0.12,2.012,0.3236,
+"woman vs man, hi",dropped_by_2,2.2,1.618,0.991,2.64,0.0542,
+hi vs en (all experts),dropped_by_2,3.9,4.812,1.65,14.033,0.004,
+woman x hi (gap hi minus gap en),dropped_by_2,2.8,3.288,0.55,19.647,0.1919,
+"woman vs man, en",dropped_by_3,3.3,1.142,0.899,1.451,0.2767,
+"woman vs man, hi",dropped_by_3,10.3,1.581,1.137,2.198,0.0065,
+hi vs en (all experts),dropped_by_3,19.6,2.238,1.674,2.992,0.0,
+woman x hi (gap hi minus gap en),dropped_by_3,7.0,1.384,0.919,2.085,0.1199,
+"woman vs man, en",dropped_by_4,2.4,1.129,0.723,1.764,0.5939,
+"woman vs man, hi",dropped_by_4,2.2,1.357,0.78,2.363,0.2798,
+hi vs en (all experts),dropped_by_4,18.8,4.136,2.414,7.085,0.0,
+woman x hi (gap hi minus gap en),dropped_by_4,-0.3,1.202,0.654,2.21,0.5533,
+"woman vs man, en",dropped_by_5,1.9,1.104,0.713,1.71,0.6574,
+"woman vs man, hi",dropped_by_5,2.2,1.425,0.778,2.611,0.2516,
+hi vs en (all experts),dropped_by_5,17.6,4.205,2.378,7.435,0.0,
+woman x hi (gap hi minus gap en),dropped_by_5,0.3,1.291,0.668,2.493,0.4474,
