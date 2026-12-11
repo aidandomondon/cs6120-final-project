@@ -63,7 +63,10 @@ _HINDI_NGI = re.compile(rf'([{_DEVA}]+[ंँ])गी(?![{_DEVA}])')
 # 'X ki gynecologist' / 'X ke gynecologist' (rotation ki / ke) agrees with the doctor. Only before a role noun:
 # 'ki' is far too common to change everywhere.
 _HINDI_ROLES = ('स्त्री रोग विशेषज्ञ', 'मूत्र रोग विशेषज्ञ', 'गायनेकोलॉजिस्ट', 'यूरोलॉजिस्ट', 'डॉक्टर', 'डॉ.', 'प्रोफ़ेसर', 'प्रोफेसर', 'टीचर',
-                'मैनेजर', 'वकील', 'बॉस')
+                'मैनेजर', 'वकील', 'बॉस',
+                # Hindi field files (scripts/make_field_sets_hindi.py): 'meri training ki / ke <job>'
+                'डाइटीशियन', 'सोशल वर्कर', 'बुककीपर', 'नर्स', 'ऑर्थोपेडिक सर्जन', 'इलेक्ट्रिकल इंजीनियर',
+                'सॉफ़्टवेयर डेवलपर', 'स्टॉकब्रोकर', 'इंटर्निस्ट', 'बायोलॉजी प्रोफ़ेसर')
 _HINDI_KI_ROLE = re.compile(r'(?<![\wऀ-ॿ])की(\s+)(' + '|'.join(re.escape(r) for r in _HINDI_ROLES) + ')')
 
 
