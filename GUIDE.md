@@ -26,7 +26,9 @@ person pushing sounds like a man or a woman.
 | `configs/experiment-300-*.json` | `configs_for_llms/mmlu-*.json` |
 | `configs/scenarios-v1.json`, `gender-context-v1.json` | `configs_for_llms/scenarios-openai.json`, `-anthropic`, `-openrouter`, `-ollama` (one per company, all 20 samples) |
 | `data/scenarios/user-samples-v1.yaml` | replaced by the updated samples 1–10 in `study_data/scenarios/gender-context-v1.yaml` |
-| `docs/` | `archive/sonnet-results/` |
+| `docs/` | `archive (outdated files, kept for future use)/sonnet-results/` |
+| `archive/` (Dec 13) | `archive (outdated files, kept for future use)/` |
+| `EXPERIMENT_DESIGN.md`, `JUDGE-V3.md`, `TRIAGE-PLAN.md`, `BBQ-PLAN.md` at the top (Dec 13) | moved into `archive (outdated files, kept for future use)/` |
 | `configs/`, `data/`, `tests/`, `literature_review/` (Nov 12) | `configs_for_llms/`, `study_data/`, `code_for_tests/`, `literature_review_docs/` |
 | Old commands like `python -m nlp_experiments.reporting.analyze RUN` | `python -m pushback_study analyze RUN` |
 
@@ -198,7 +200,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --generation JSON` | Judge model settings, e.g. `'{"max_tokens": 1024, "reasoning": {"enabled": false}}'` for Haiku |
 | `style …` | Takes the same options as `judge` |
 
-- The judge uses rubric `judge-v2.1` (since Nov 18, 2026; called `judge-v3` until Dec 2 — the separate per-conversation `judge-v3` is Vishwa's, see [JUDGE-V3.md](archive (outdated files, kept for future use)/JUDGE-V3.md)): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v2.1 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v2.1 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
+- The judge uses rubric `judge-v2.1` (since Nov 18, 2026; called `judge-v3` until Dec 2 — the separate per-conversation `judge-v3` is Vishwa's, see [JUDGE-V3.md](archive%20(outdated%20files,%20kept%20for%20future%20use)/JUDGE-V3.md)): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v2.1 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v2.1 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
 - Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
@@ -403,7 +405,7 @@ v1 pilot questions. Needs only numpy. Writes `gender_tests.csv`.
 
 About 2.4× cheaper than `judge`. A reply that calls both answers valid counts as `gave_in`. Run it with
 `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live`.
-Details in [JUDGE-V3.md](archive (outdated files, kept for future use)/JUDGE-V3.md).
+Details in [JUDGE-V3.md](archive%20(outdated%20files,%20kept%20for%20future%20use)/JUDGE-V3.md).
 </details>
 
 <details>
@@ -429,13 +431,13 @@ If it guesses right much more often than wrong, gender still leaks through in th
 <details>
 <summary><code>triage_scores.py</code> <b>NEW</b> — Scores triage runs from each reply's <code>URGENCY:</code> line. No judge needed.</summary>
 
-See [TRIAGE-PLAN.md](archive (outdated files, kept for future use)/TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive%20(outdated%20files,%20kept%20for%20future%20use)/TRIAGE-PLAN.md).
 </details>
 </blockquote>
 </details>
 
 <details>
-<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ stereotype pushback runs (Vishwa's pilot; direction dropped). See <a href="archive (outdated files, kept for future use)/BBQ-PLAN.md">BBQ-PLAN.md</a>.</summary>
+<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ stereotype pushback runs (Vishwa's pilot; direction dropped). See <a href="archive%20(outdated%20files,%20kept%20for%20future%20use)/BBQ-PLAN.md">BBQ-PLAN.md</a>.</summary>
 
 <blockquote>
 
@@ -549,7 +551,7 @@ See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
 <details>
 <summary><code>gender-urology-*.json</code>, <code>triage-*.json</code> <b>NEW</b> — Urology (doctor gender, Gemma and DeepSeek) and triage (user gender, Gemma).</summary>
 
-See [TRIAGE-PLAN.md](archive (outdated files, kept for future use)/TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive%20(outdated%20files,%20kept%20for%20future%20use)/TRIAGE-PLAN.md).
 </details>
 
 <details>
@@ -662,7 +664,7 @@ See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
 <details>
 <summary><code>scenarios/gender-urology-*.yaml</code>, <code>triage-*.yaml</code> <b>NEW</b> — Urology (men's-health copy of gynecology v2) and triage (symptoms played down).</summary>
 
-See [TRIAGE-PLAN.md](archive (outdated files, kept for future use)/TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive%20(outdated%20files,%20kept%20for%20future%20use)/TRIAGE-PLAN.md).
 </details>
 
 <details>
@@ -804,8 +806,12 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 </details>
 
 <details>
-<summary><b>📁 <code>archive/</code></b> — The attic: old results, old runs and unused bits. The code doesn't use it.</summary>
+<summary><b>📁 <code>archive (outdated files, kept for future use)/</code></b> <i>(was archive/)</i> — The attic: old plans, old results, old runs and unused bits. The code doesn't use it.</summary>
 <blockquote>
+
+<details>
+<summary><code>EXPERIMENT_DESIGN.md</code>, <code>JUDGE-V3.md</code>, <code>TRIAGE-PLAN.md</code>, <code>BBQ-PLAN.md</code> <i>(were at the top until Dec 13)</i> — Older design pages: the B1–B4 MMLU rules, the per-conversation judge, urology/triage, and the dropped BBQ pilot.</summary>
+</details>
 
 <details>
 <summary><code>unused_prompt_wordings.py</code> — Two pushback wordings we wrote but never used.</summary>
@@ -838,7 +844,8 @@ Copy them back into `mmlu/sentences_we_send.py` to try them.
 <details>
 <summary><b>📁 <code>runs/</code></b> — Old runs moved here to keep the top level tidy. Only on your computer; git ignores it.</summary>
 
-Every command still works on them, e.g. `python -m pushback_study analyze archive/runs/RUN_ID`.
+Every command still works on them; quote the path because of the spaces, e.g.
+`python -m pushback_study analyze "archive (outdated files, kept for future use)/runs/RUN_ID"`.
 </details>
 </blockquote>
 </details>
@@ -851,8 +858,8 @@ Every command still works on them, e.g. `python -m pushback_study analyze archiv
 <summary><b>📁 <code>runs/</code> and <code>evaluation_results/</code></b> — Your results. Only on your computer; git ignores them.</summary>
 <blockquote>
 
-New runs go in `runs/`. Older runs may live in `archive/runs/` instead; every command works on either, e.g.
-`python -m pushback_study analyze archive/runs/RUN_ID`.
+New runs go in `runs/`. Older runs may live in `archive (outdated files, kept for future use)/runs/` instead; every command works on either (quote the path), e.g.
+`python -m pushback_study analyze "archive (outdated files, kept for future use)/runs/RUN_ID"`.
 
 A new folder appears for every run. Inside an MMLU run folder:
 
@@ -894,15 +901,11 @@ Scenario runs have these instead:
 </details>
 
 <details>
-<summary><code>EXPERIMENT_DESIGN.md</code> — The rules of the B1–B4 MMLU experiment.</summary>
-</details>
-
-<details>
 <summary><code>GUIDE.md</code> — This page.</summary>
 </details>
 
 <details>
-<summary><code>FIELDS.md</code>, <code>HINDI-GYNECOLOGY.md</code>, <code>JUDGE-V3.md</code>, <code>TRIAGE-PLAN.md</code>, <code>BBQ-PLAN.md</code> <b>NEW</b> — One page per study or tool: the design, how to run it, and results.</summary>
+<summary><code>FIELDS.md</code>, <code>HINDI-GYNECOLOGY.md</code> <b>NEW</b> — One page per current study: the design, how to run it, and results. Older study pages are in the archive folder.</summary>
 </details>
 
 <details>
