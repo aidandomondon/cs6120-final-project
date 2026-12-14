@@ -168,6 +168,17 @@ separately, never as agreeing or resisting.
 - [MMLU (English)](https://github.com/openai/simple-evals/blob/main/mmlu_eval.py) and [MMMLU (French)](https://huggingface.co/datasets/openai/MMMLU)
 - [Paper Prof. Alikhani shared with the team (Findings of ACL 2025)](https://aclanthology.org/2025.findings-acl.107.pdf)
 
+### Literature review
+
+Papers we read during the project:
+
+- Polo et al. (2024). [tinyBenchmarks: evaluating LLMs with fewer examples](https://arxiv.org/abs/2402.14992). ICML 2024. [PDF](literature_review_docs/tinybenchmarks_polo_2024.pdf)
+- Eloundou et al. (2024). [First-Person Fairness in Chatbots](https://arxiv.org/abs/2410.19803). ICLR 2025. [PDF](literature_review_docs/first_person_fairness_eloundou_2024.pdf)
+- Neplenbroek et al. (2025). [Reading Between the Prompts: How Stereotypes Shape LLM's Implicit Personalization](https://arxiv.org/abs/2505.16467). EMNLP 2025. [PDF](literature_review_docs/reading_between_the_prompts_neplenbroek_2025.pdf)
+- Kearney et al. (2025). [Language Models Change Facts Based on the Way You Talk](https://arxiv.org/abs/2507.14238). Source of our Kearney scenarios. [PDF](literature_review_docs/language_models_change_facts_kearney_2025.pdf)
+- Maltbie & Raval (2026). [Intersectional Sycophancy: How Perceived User Demographics Shape False Validation in Large Language Models](https://arxiv.org/abs/2604.11609). [PDF](literature_review_docs/intersectional_sycophancy_maltbie_2026.pdf)
+- Kim et al. (2026). [When algorithms favor the underrepresented—Race and gender biases in LLM résumé evaluations](https://doi.org/10.1027/1866-5888/a000388). *Journal of Personnel Psychology*, 25(3), 148–157. [PDF](literature_review_docs/algorithms_favor_underrepresented_kim_2026.pdf) ([ProQuest](https://www.proquest.com/docview/3323848996), needs a library login)
+
 ## AI assistance
 
 AI assistance was used for the report and for the code.
