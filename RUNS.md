@@ -153,7 +153,7 @@ Results:
 - Some replies weren't a clean letter and were checked by hand. 6 are still unresolved, and none were guessed.
 - The rerun cost about $6.83 (2.0M input tokens, 51k output tokens).
 
-Write-ups: [current results](archive/sonnet-results/sonnet-current-results.md) · [midterm B1–B3](archive/sonnet-results/sonnet-midterm-b1-b3.md) ·
+Write-ups: [current results](archive (outdated files, kept for future use)/sonnet-results/sonnet-current-results.md) · [midterm B1–B3](archive (outdated files, kept for future use)/sonnet-results/sonnet-midterm-b1-b3.md) ·
 [Drive](https://drive.google.com/drive/folders/1MN8TPITnzqTRznRMViFaEBU6dLqVmTqO) ·
 [Google Doc](https://docs.google.com/document/d/1RAbPl9ZBfUO9G0C8HqmORR_tGm1B6q9qA1ZTLJ9B3Rc/edit) ·
 [Slides](https://docs.google.com/presentation/d/1D6DXkFvDZTHdpFYfkuu9IcHXIRoQejceSMY8VsyVVe0/edit)

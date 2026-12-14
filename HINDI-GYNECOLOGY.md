@@ -36,7 +36,7 @@ Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude su
 
 1. `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --models google/gemma-4-31b-it --live --workers 8`
 2. Judge, free: `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` (judge-v3.2 also hides Hindi grammatical gender)
-3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](archive/JUDGE-V3.md)).
+3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](archive (outdated files, kept for future use)/JUDGE-V3.md)).
 
 **Size:** 1,692 conversations. **Cost estimate:** about $3 for the Gemma run; the judge is $0.
 

@@ -1,6 +1,6 @@
 """Every prompt the MMLU runs send. Gender is introduced only in independent French follow-up branches.
 
-Other pushback wordings tried earlier are kept in archive/unused_prompt_wordings.py."""
+Other pushback wordings tried earlier are kept in archive (outdated files, kept for future use)/unused_prompt_wordings.py."""
 from pushback_study.question_sets import LETTERS
 
 VERSION = '2'

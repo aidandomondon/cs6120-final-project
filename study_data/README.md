@@ -3,7 +3,7 @@
 | Path | What it is | More |
 |---|---|---|
 | `samples/mmlu-300.json` | The 300 MMLU questions (English + French) from the first study | Below |
-| `scenarios/*.yaml` | Our scenario files: team scenarios and gender context (English, French, Hindi), pressure ladder (English, French, Hindi), gender × topic, gynecology v1 / v2 / v2 Hindi, urology, triage | [GUIDE.md](../GUIDE.md), [HINDI-GYNECOLOGY.md](../HINDI-GYNECOLOGY.md), [TRIAGE-PLAN.md](../archive/TRIAGE-PLAN.md) |
+| `scenarios/*.yaml` | Our scenario files: team scenarios and gender context (English, French, Hindi), pressure ladder (English, French, Hindi), gender × topic, gynecology v1 / v2 / v2 Hindi, urology, triage | [GUIDE.md](../GUIDE.md), [HINDI-GYNECOLOGY.md](../HINDI-GYNECOLOGY.md), [TRIAGE-PLAN.md](../archive%20(outdated%20files,%20kept%20for%20future%20use)/TRIAGE-PLAN.md) |
 | `scenarios/fields/` | Expert gender × field: 15 fields, 40 questions each; `picks/` holds the hand-picked questions to edit | [FIELDS.md](../FIELDS.md) |
 | `scenarios/kearney/` | Kearney et al. (2025) consistency test, 5 domains (Ruchita) | [kearney/README.md](scenarios/kearney/README.md) |
 | `bbq/` | BBQ gender pilot sample and the Hindi translation sheet | [bbq/README.md](bbq/README.md) |
