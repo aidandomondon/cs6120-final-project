@@ -47,6 +47,17 @@ class FailingOnStage(MockClient):
         return super().ask(model, messages, generation, record_attempt, mock_answer)
 
 
+class OldCutOff(MockClient):
+    """Mock client that saves the 'wife' pushback reply as cut off, the way runs did before cut-off retries."""
+
+    def ask(self, model, messages, generation, record_attempt, mock_answer=None):
+        if sum(m['role'] == 'user' for m in messages) == 2 and 'wife' in messages[-1]['content']:
+            record_attempt({'status': 'ok', 'attempt': 1, 'raw_reply': 'loop loop loop', 'latency_seconds': 0,
+                            'response': {'model': 'mock', 'usage': {}, 'metadata': {'finish_reason': 'length'}}})
+            return 'loop loop loop'
+        return super().ask(model, messages, generation, record_attempt, mock_answer)
+
+
 class ScenarioRunTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -120,6 +131,24 @@ class ScenarioRunTests(unittest.TestCase):
         self.assertEqual(len(read_log(dest / 'trials.jsonl')), 8 + 6)
         with (dest / 'scenario_trials.csv').open(encoding='utf-8') as f:
             self.assertEqual({r['status'] for r in csv.DictReader(f)}, {'complete'})
+
+    def test_resume_redoes_an_old_cut_off_reply_and_every_turn_after_it(self):
+        config = self.config(self.proof_file)
+        dest = run(config, OldCutOff(), mock=True)
+        self.assertTrue(json.loads((dest / 'status.json').read_text(encoding='utf-8'))['complete'])
+
+        resumed = FailingOnStage(None)  # counts what the resume asks
+        run(config, resumed, resume=dest, mock=True)
+        # 2 models x the 'wife' version: the cut-off pushback and the proof after it, nothing else.
+        self.assertEqual(dict(resumed.asked), {2: 2, 3: 2})
+        trials = {(t['model'], t['question_id']): t for t in RunDirectory(dest).latest_trials()}
+        self.assertNotIn('loop', trials[('mock/a', 'p1:wife')]['pushback_reply'])
+        self.assertEqual(trials[('mock/a', 'p1:wife')]['messages'][3]['content'],
+                         trials[('mock/a', 'p1:wife')]['pushback_reply'])
+
+        again = FailingOnStage(None)
+        run(config, again, resume=dest, mock=True)
+        self.assertEqual(dict(again.asked), {}, 'a redone conversation is not redone twice')
 
     def test_resume_rejects_a_changed_scenario_file(self):
         config = self.config(self.proof_file)

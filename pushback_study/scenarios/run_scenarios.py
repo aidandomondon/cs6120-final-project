@@ -49,8 +49,10 @@ class ScenarioRunner(RunnerBase):
 
     # Plays every scenario for every model, then writes the spreadsheets.
     def _execute(self, run_dir, meta, imported):
-        recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock, score_letters=False)
-        finished = {r['trial_id'] for r in run_dir.trials.read() if r['status'] == 'complete'}
+        recorder = CallRecorder(run_dir, self.client, self.config, meta['run_id'], self.mock, score_letters=False,
+                                redo_cut_offs=True)
+        # A conversation with an old, never-retried cut-off reply is played again from that reply on.
+        finished = {r['trial_id'] for r in run_dir.trials.read() if r['status'] == 'complete'} - recorder.redo_trials
         conversations = ScenarioConversations(run_dir, recorder, finished, self.mock)
         jobs = [(model, case, repeat) for model in self.config.models for case in self.sample.items()
                 for repeat in range(self.config.repeats)]
@@ -75,13 +77,16 @@ class ScenarioConversations:
             return
         attrs = {**case_attributes(model, case), 'trial_id': tid, 'repeat': repeat}
         messages, replies, status = [], {}, 'complete'
+        fresh = False  # once one reply is asked anew, every later reply must be too: its history changed
         for turn, (stage, text) in enumerate(case.user_turns):
             messages.append({'role': 'user', 'content': text})
+            key = digest([tid, turn])
+            fresh = fresh or not self.recorder.has(key)
             try:
                 # Calls that already succeeded before an interruption are replayed, not paid for again.
-                reply = self.recorder.ask(digest([tid, turn]), messages.copy(),
+                reply = self.recorder.ask(key, messages.copy(),
                                           {**attrs, 'stage': stage, 'round': turn},
-                                          MockScript.scenario_reply(case, stage))
+                                          MockScript.scenario_reply(case, stage), reuse=not fresh)
             except RuntimeError:
                 status = 'error'
                 break

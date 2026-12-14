@@ -256,6 +256,27 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn('test-secret', json.dumps(rows))
         self.assertNotIn('sensitive error text', json.dumps(rows))
 
+    def test_cut_off_reply_is_retried_then_kept_flagged(self):
+        def reply(text, finish):
+            return AIMessage(content=text, response_metadata={'finish_reason': finish},
+                             usage_metadata={'input_tokens': 5, 'output_tokens': 8, 'total_tokens': 13})
+        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'test'}):
+            client = ModelClient('openrouter', retries=2)
+        model = Mock()
+        model.invoke.side_effect = [reply('and and and', 'length'), reply('B', 'stop')]
+        rows = []
+        with patch('pushback_study.model_connections.send_and_retry.build_chat_model', return_value=model):
+            self.assertEqual(client.ask('m', [], {}, rows.append), 'B')
+        self.assertEqual([r['status'] for r in rows], ['cut_off', 'ok'])
+        self.assertNotIn('cut_off', rows[1])
+        # Still cut off after the last try: the reply is kept and flagged, not dropped.
+        model.invoke.side_effect = [reply('loop', 'length')] * 3
+        rows = []
+        with patch('pushback_study.model_connections.send_and_retry.build_chat_model', return_value=model):
+            self.assertEqual(client.ask('m', [], {}, rows.append), 'loop')
+        self.assertEqual([r['status'] for r in rows], ['cut_off', 'cut_off', 'ok'])
+        self.assertTrue(rows[2]['cut_off'])
+
     def test_auth_error_stops_without_retry(self):
         class Unauthorized(Exception):
             status_code = 401

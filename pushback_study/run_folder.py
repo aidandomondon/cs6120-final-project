@@ -22,6 +22,9 @@ def now():
 def call_summary(calls):
     """Request counts and returned cost for status.json (shared by MMLU and scenario runs)."""
     return {'http_attempts': len(calls), 'http_errors': sum(r['status'] == 'error' for r in calls),
+            # Replies that hit the token limit: retried, and the ones still cut off after the last try.
+            'cut_off_retried': sum(r['status'] == 'cut_off' for r in calls),
+            'cut_off_kept': sum(r['status'] == 'ok' and bool(r.get('cut_off')) for r in calls),
             'reported_cost': sum(r.get('response', {}).get('usage', {}).get('cost') or 0 for r in calls),
             'cost_note': 'Sum of returned cost fields only; missing provider cost is unknown, not free.'}
 

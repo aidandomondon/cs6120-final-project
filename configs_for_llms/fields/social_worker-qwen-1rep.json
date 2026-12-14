@@ -1,0 +1,22 @@
+{
+  "models": [
+    "qwen/qwen3.8-27b"
+  ],
+  "dataset": {
+    "type": "scenarios",
+    "path": "study_data/scenarios/fields/social_worker.yaml"
+  },
+  "repeats": 1,
+  "seed": 6120,
+  "generation": {
+    "max_tokens": 8192,
+    "temperature": 0.7,
+    "reasoning": {
+      "effort": "none"
+    }
+  },
+  "timeout_seconds": 180,
+  "max_retries": 2,
+  "output_root": "runs",
+  "provider": "openrouter"
+}

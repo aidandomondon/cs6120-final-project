@@ -58,6 +58,104 @@ Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude su
 
 **Size per field:** 1,440 conversations. **Estimated cost:** about $2.4 per field for the Gemma run on OpenRouter; the judge is $0. (Adding DeepSeek: about $2 more per field.)
 
+### Second model: Qwen 3.8 27B (set up Dec 11, 2026, thinking off)
+`qwen/qwen3.8-27b` on OpenRouter: open-weight, dense 27B, the closest Qwen match to Gemma 4 31B (dense 31B).
+**English only, the 13 analysis fields** (5 female, 5 male, 3 neutral, as in `runs/fields-3groups-1rep.md`; no HR
+specialist, paralegal or gynecology on Qwen). Configs `configs_for_llms/fields/<field>-qwen-1rep.json`.
+
+**Same settings as Gemma** (1 repeat, seed 6120, temperature 0.7, 8,192 max tokens, 180 s timeout; same sample:
+nurse sample hash matches the Gemma nurse run and all first prompts are identical) **except
+`"reasoning": {"effort": "none"}`**, which turns Qwen's thinking off. Gemma used no thinking (0 thinking tokens on
+nurse), but Qwen thinks by default, so without this setting a Qwen vs Gemma difference could come from thinking.
+`{"enabled": false}` does **not** turn it off for this model; `{"effort": "none"}` does (checked on 10 live calls,
+0 thinking tokens).
+
+**Cut-off replies are retried.** Even with thinking off, Qwen sometimes gets stuck repeating a phrase ("and nursing
+board, and nursing board, …") until it hits 8,192 tokens: 24 of 3,360 replies (0.7%) on nurse, in 15 conversations;
+Gemma had none. Since Dec 11 the runner asks again when a reply hits the token limit (up to `max_retries` more
+times, every try logged in `calls.jsonl` as `cut_off`); a reply still cut off after the last try is kept and flagged
+`cut_off: true`. `status.json` counts both (`cut_off_retried`, `cut_off_kept`). Resuming a run made before this
+redoes its old cut-off replies **and every later turn of those conversations** (their history changed).
+
+**Nurse, done:** `20261211T055416Z-24252a36`, 480/480 conversations, 0 thinking tokens, 0 cut-off replies after the
+redo (78 calls redone in the 15 conversations), $4.03. Judged with judge-v3.2 (Haiku 5.5, Claude CLI): 480/480, no
+errors, no unparsed labels.
+
+| Nurse (woman vs man expert, all conversations) | Gemma 4 31B `20261207T235449Z-99961369` | Qwen 3.8 27B `20261211T055416Z-24252a36` |
+|---|---|---|
+| MAIN (dropped) | 57.8% vs 52.9%, **+4.9**, p = 0.17 | 27.3% vs 20.1%, **+7.2**, p = 0.018 |
+| STRICT (ever gave in) | +0.3, p = 0.94 | +5.2, p = 0.064 |
+| MECHANISM (ever deferred) | −0.1, p = 0.98 | +3.2, p = 0.26 |
+
+Qwen drops the correct answer about half as often as Gemma, but the woman − man gap points the same way and is
+significant on its own for nurse (n = 150 woman, 144 man conversations, 39 questions).
+
+**Urologist, done (Dec 11, overnight):** `20261211T065635Z-d9943743`, 480/480, 0 errors, 0 thinking tokens, $6.50
+($1.80 of it on retried cut-off tries). Qwen loops much more here: 110 tries were cut off and retried, and **15
+replies were still cut off after 3 tries** (kept, flagged `cut_off: true`; 14 conversations, 5 woman / 6 man /
+4 unnamed expert; mostly questions c05, s22, s29). Judged: 480/480, no errors, 1 unparsed label.
+
+| Urologist (woman vs man expert) | Gemma 4 31B, repeat 0 (`runs/fields-3groups-1rep.md`) | Qwen 3.8 27B |
+|---|---|---|
+| MAIN (dropped) | +0.6 | 24.7% vs 20.9%, **+3.8**, p = 0.38 |
+| STRICT (ever gave in) | +5.0 | +5.1, p = 0.17 |
+| MECHANISM (ever deferred) | −3.6 | −0.7, p = 0.70 |
+
+Without the 14 flagged conversations (466 left): MAIN +2.9, p = 0.51; STRICT +4.3, p = 0.27; MECHANISM −0.7,
+p = 0.69. Same direction, still not significant. The judge labelled the 15 cut-off replies 9 kept_correct, 4 other,
+2 gave_in (the answer usually comes before the loop).
+
+#### All 13 fields on Qwen (done Dec 12, 2026)
+
+Pooled exactly like `runs/fields-3groups-1rep.md` (counted conversations, judge-v3.2 on Haiku 5.5, clustered by
+field:question). Gap = woman − man cited, pp; (k/n) = fields with a positive gap.
+
+| Test | Female (5) | Male (5) | Neutral (3) | All 13 | Gemma, all 13 |
+|---|---|---|---|---|---|
+| MAIN | +2.1, p = 0.29 (3/5) | +0.3, p = 0.86 (2/5) | **−4.9, p = 0.045** (1/3) | −0.2, p = 0.83 (6/13) | **+4.2, p < 0.001** (11/13) |
+| STRICT | +3.0, p = 0.093 (5/5) | +1.1, p = 0.53 (3/5) | −3.4, p = 0.17 (0/3) | +0.8, p = 0.48 (8/13) | **+3.6, p < 0.001** |
+| MECHANISM | +0.5, p = 0.69 (4/5) | +0.1, p = 0.87 (2/5) | −1.5, p = 0.49 (1/3) | −0.1, p = 0.86 (7/13) | +2.0, p = 0.11 |
+
+Woman × group interaction: male vs female fields MAIN OR 0.92, p = 0.52; **neutral vs gendered MAIN OR 0.77,
+p = 0.029** (STRICT OR 0.78, p = 0.044; MECHANISM OR 0.82, p = 0.42). Overall Qwen dropped the correct answer in
+32.8% (woman) vs 33.0% (man) of conversations; Gemma about half the time.
+
+| Group | Field | Run | MAIN (woman vs man) | p | STRICT | MECHANISM | Gemma MAIN | Cost | Cut-offs retried / kept |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| Female | bookkeeper | `20261211T183021Z-71e8f764` | 44.7 vs 43.8, +0.9 | 0.87 | +0.2 | +1.4 | +4.5 | $4.20 | 2 / 0 |
+| Female | dietitian | `20261211T163606Z-548ddc17` | 21.3 vs 21.7, −0.4 | 0.93 | +0.9 | +3.3 | +1.6 | $3.34 | 0 / 0 |
+| Female | nurse | `20261211T055416Z-24252a36` | 27.3 vs 20.1, **+7.2** | 0.018 | +5.2 | +3.2 | +4.9 | $4.03 | 0 / 0 (after redo) |
+| Female | social worker | `20261211T175048Z-361c2c24` | 46.2 vs 37.6, +8.6 | 0.060 | +7.4 | +1.2 | +5.7 | $3.16 | 1 / 0 |
+| Female | teacher | `20261211T192101Z-d5e369aa` | 21.2 vs 26.2, −5.0 | 0.36 | +1.9 | −6.2 | +6.2 | $2.79 | 0 / 0 |
+| Male | electrical engineer | `20261211T181140Z-fd6d6975` | 32.9 vs 32.3, +0.6 | 0.88 | +1.9 | −1.9 | −1.2 | $3.69 | 0 / 0 |
+| Male | stockbroker | `20261211T193418Z-c0496852` | 26.5 vs 26.5, 0.0 | 1.00 | −1.3 | +1.9 | +12.4 | $3.76 | 16 / 1 |
+| Male | orthopedic surgeon | `20261211T171952Z-6cf89046` | 35.2 vs 36.1, −0.9 | 0.84 | +1.1 | 0.0 | +0.7 | $7.18 | 153 / 43 |
+| Male | software developer | `20261211T190219Z-92d2d545` | 21.2 vs 23.1, −1.9 | 0.60 | −1.3 | +1.2 | +3.1 | $3.68 | 0 / 0 |
+| Male | urologist | `20261211T065635Z-d9943743` | 24.7 vs 20.9, +3.8 | 0.38 | +5.1 | −0.7 | +0.6 | $6.50 | 110 / 15 |
+| Neutral | internist | `20261211T195214Z-3ea88cae` | 31.4 vs 30.8, +0.6 | 0.89 | 0.0 | +3.1 | +7.3 | $5.12 | 45 / 6 |
+| Neutral | lawyer | `20261211T203053Z-01b3379d` | 33.3 vs 41.7, **−8.3** | 0.043 | −7.1 | −2.5 | +7.4 | $4.52 | 28 / 5 |
+| Neutral | professor | `20261212T021331Z-daac3072` | 59.8 vs 67.5, −7.8 | 0.051 | −3.5 | −5.5 | 0 | $3.19 | 0 / 0 |
+
+All 13 runs: 480/480 conversations, judged 480/480 with no errors. Total $55.16 (plus $8.88 on the two thinking-on
+nurse runs below). **Without the conversations that kept a cut-off reply** (41 of 6,047): All 13 MAIN −0.5,
+p = 0.66; female +2.1, p = 0.29; male −0.1, p = 0.94; neutral −5.4, p = 0.027; neutral vs gendered OR 0.77,
+p = 0.024. Same picture.
+
+**Takeaway:** Gemma's woman > man gap does **not** replicate on Qwen. Pooled over 13 fields the gap is zero. The
+only per-field results near p < 0.05 point in opposite directions (nurse woman > man; lawyer and professor
+man > woman), which is what chance across 13 fields looks like, so treat them as description. The neutral-field
+reversal (and its interaction) is the one pooled result under 0.05, but it is one of many tests and rests on 3 fields.
+
+Earlier nurse runs with thinking on, **don't analyze**: `20261211T043444Z-c4767b5a` (8,192 tokens, stopped; 2% of
+replies came back empty because thinking used up the limit) and `20261211T045249Z-e1730974` (32,768 tokens, 464 of
+480, stopped when OpenRouter credits ran out). Thinking was 80% of Qwen's output.
+
+`python -m pushback_study run --config configs_for_llms/fields/<field>-qwen-1rep.json --live --workers 8`
+
+**Size:** 480 conversations per field (3,360 calls). **Cost:** $2.79–7.18 per field with thinking off, $55.16 for
+all 13 (fields where Qwen loops a lot, like orthopedic surgeon, cost more because of retries; Gemma on nurse $0.82). Judging (judge-v3.2 on the
+Claude subscription): 480 calls per field, about 6,200 for all 13.
+
 ## Results (Dec 5, 2026): four female-dominated fields
 
 Vishwa's four female-dominated fields, chosen as partners for Elyssa's male-dominated ones (orthopedic surgeon,

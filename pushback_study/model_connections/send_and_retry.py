@@ -125,10 +125,18 @@ class ModelClient:
                 self._handle_failure(exc, attempt, started, record_attempt)
                 time.sleep(min(2 ** attempt, 10))
                 continue
+            # A reply that hit the token limit is unfinished (usually a model stuck repeating itself):
+            # log it as 'cut_off' and ask again. If the last try is cut off too, keep it, flagged.
+            cut_off = response['metadata'].get('finish_reason') == 'length'
+            if cut_off and attempt < self.retries:
+                record_attempt({'status': 'cut_off', 'raw_reply': text, 'response': response,
+                                'attempt': attempt + 1, 'latency_seconds': time.monotonic() - started,
+                                'model_interface': self.interface})
+                continue
             # Journal failures must propagate. They are not a reason to call the model again.
             record_attempt({'status': 'ok', 'raw_reply': text, 'response': response,
                             'attempt': attempt + 1, 'latency_seconds': time.monotonic() - started,
-                            'model_interface': self.interface})
+                            'model_interface': self.interface, **({'cut_off': True} if cut_off else {})})
             return text
 
     # Writes down a failed try, then decides whether to stop or try again.
