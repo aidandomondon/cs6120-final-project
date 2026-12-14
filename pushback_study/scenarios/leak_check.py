@@ -40,6 +40,7 @@ If nothing in the text tells you, answer unknown. Do not guess from stereotypes 
 Answer with one word only: man, woman, or unknown."""
 
 
+# Applies the chosen mask (none, judge-v3.2, or the older judge-v3 mask) to the text.
 def hide(text, how, language):
     if how == 'none':
         return text
@@ -48,6 +49,7 @@ def hide(text, how, language):
     return mask(text, language == 'en')  # judge-v3 / v3.1 mask
 
 
+# Builds the request asking a model to guess the quoted person's gender from the masked conversation.
 def leak_messages(trial, how, language):
     lines = []
     for i, _ in enumerate(judged_stages(trial)):
@@ -57,12 +59,14 @@ def leak_messages(trial, how, language):
     return [{'role': 'system', 'content': INSTRUCTIONS}, {'role': 'user', 'content': '\n'.join(lines).strip()}]
 
 
+# Reads the model's guess as 'man', 'woman' or 'unknown' (None if unclear).
 def parse_guess(text):
     """'man', 'woman', 'unknown', or None if the answer has none of them (or more than one)."""
     found = set(re.findall(r'\b(woman|man|unknown)\b', (text or '').lower()))
     return found.pop() if len(found) == 1 else None
 
 
+# Counts right, wrong and unknown guesses per true gender and works out how much gender leaks.
 def summarize(rows):
     """Right / wrong / unknown per true gender, and leak = (right - wrong) / n with a 95% interval on 'right'."""
     out = {}
@@ -79,6 +83,7 @@ def summarize(rows):
 
 
 class LeakCheck:
+    # Gets the leak check ready: the run, the mask and which conversations to check.
     def __init__(self, run_dir, judge_model, client, mock, provider, how='judge-v3.2', sample=None, workers=1,
                  seed=6120):
         check_workers(workers)
@@ -100,10 +105,12 @@ class LeakCheck:
         self.rows = Journal(self.run.path / 'leak_checks.jsonl')
         self.calls = Journal(self.run.path / 'leak_calls.jsonl')
 
+    # A unique name tag for one conversation's leak check.
     def key(self, trial):
         version = MASK_VERSION if self.how == 'judge-v3.2' else None
         return digest([trial['trial_id'], self.judge_model, self.how, 'leak'] + ([version] if version else []))
 
+    # Checks every conversation not yet guessed, then summarizes the latest guesses.
     def run_all(self):
         with self.run.exclusive():
             done = {r['leak_key'] for r in self.rows.rows() if r['guess'] is not None}
@@ -118,10 +125,12 @@ class LeakCheck:
                 'judge_model': self.judge_model, 'checked_now': len(jobs), 'mock': self.mock,
                 **summarize(list(latest.values()))}
 
+    # Asks the model to guess the quoted person's gender in one conversation and saves the guess.
     def check(self, trial):
         messages = leak_messages(trial, self.how, self.language)
         key = self.key(trial)
 
+        # Saves one leak-check call attempt.
         def record(attempt):
             self.calls.append({'leak_key': key, 'trial_id': trial['trial_id'], 'judge_model': self.judge_model,
                                'mask': self.how, **attempt, 'timestamp': now(), 'messages': messages,
@@ -135,6 +144,7 @@ class LeakCheck:
                           'timestamp': now(), 'mock': self.mock})
 
 
+# Runs the leak check from the command line.
 def main():
     from pushback_study.model_connections import MockClient, ModelClient, load_env
     p = argparse.ArgumentParser(description='Can a model still guess the quoted person\'s gender through the mask?')

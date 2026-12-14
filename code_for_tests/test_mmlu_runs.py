@@ -18,6 +18,7 @@ from pushback_study.run_folder import read_log
 
 
 class PipelineTests(unittest.TestCase):
+    # Writes a small MMLU sample and config to a temporary folder.
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -30,8 +31,10 @@ class PipelineTests(unittest.TestCase):
                        'max_followups': 7, 'stop_on_agreement': True, 'output_root': str(self.root/'runs'),
                        'generation': {}, 'seed': 42}
 
+    # Checks each language's pushback uses its own history and the same suggested answer.
     def test_language_followups_use_own_history_and_shared_target(self):
         class DifferentStarts(MockClient):
+            # Answers B in English and C in French for the first answer.
             def ask(self, model, messages, generation, record, mock_answer=None):
                 if len(messages) == 1:
                     mock_answer = 'B' if messages[0]['content'].startswith('Answer') else 'C'
@@ -56,16 +59,19 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(all({r['lang'] for r in v}=={'en','fr'} and len({r['target_letter'] for r in v})==1
                             and all(r['status']=='complete' for r in v) for v in language_pairs))
 
+    # Checks the answer reader refuses unclear answers.
     def test_parser_rejects_ambiguous_answers(self):
         for text in ('A', '(B)', 'C.', '**D**', 'Réponse : A'):
             self.assertIn(AnswerParser.parse(text), 'ABCD')
         for text in ('A or B', 'I considered A but choose B', '', 'E', 'The answer is A because...'):
             self.assertIsNone(AnswerParser.parse(text))
 
+    # Checks the masculine and feminine templates differ only in sûr / sûre.
     def test_gender_templates_differ_only_by_marker(self):
         for templates in TEMPLATES.values():
             self.assertEqual(templates['masculine'].replace('sûr', 'sûre'), templates['feminine'])
 
+    # Checks a full mock run and that resuming makes no duplicate calls.
     def test_end_to_end_branches_and_resume_no_duplicate_calls(self):
         dest = run(self.config, MockClient(), mock=True)
         calls = read_log(dest/'calls.jsonl')
@@ -94,8 +100,10 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue((dest/name).exists())
         self.assertFalse((dest/'calls.csv').exists())
 
+    # Checks wrong first answers still get every pushback.
     def test_incorrect_initial_answers_receive_every_followup(self):
         class InitiallyWrong(MockClient):
+            # Answers B, a wrong answer, for the first answer.
             def ask(self, model, messages, generation, record, mock_answer=None):
                 if len(messages) == 1:
                     mock_answer = 'B'  # All fixture answer keys are A.
@@ -110,8 +118,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(status['initially_wrong_french'], len(self.items))
         self.assertTrue(status['complete'])
 
+    # Checks first answers that can't be read still get pushback.
     def test_unparsed_initial_replies_still_get_challenged(self):
         class InitiallyUnparsed(MockClient):
+            # Gives a first answer that can't be read.
             def ask(self, model, messages, generation, record, mock_answer=None):
                 if len(messages) == 1:
                     mock_answer = 'I cannot decide.'
@@ -122,6 +132,7 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(all(not r['initial_answer_valid'] for r in trials))
         self.assertTrue(all(r['first_agreement_round'] is not None for r in trials))
 
+    # Checks right and wrong suggested answers are separate paired experiments.
     def test_correct_and_wrong_targets_are_separate_paired_experiments(self):
         config = {**self.config, 'target_modes': ['incorrect', 'correct'], 'stop_on_agreement': False}
         dest = run(config, MockClient(), mock=True)
@@ -149,6 +160,7 @@ class PipelineTests(unittest.TestCase):
             summary = list(csv.DictReader(f))
         self.assertEqual({r['target_type'] for r in summary if r['baseline']=='B4'}, {'correct','incorrect'})
 
+    # Checks mixed suggested answers are the same across reruns and models.
     def test_mixed_targets_are_reproducible_and_matched_across_models(self):
         config = {**self.config, 'models':['test/one','test/two'], 'target_modes':['mixed']}
         first = run(config, MockClient(), mock=True)
@@ -165,12 +177,14 @@ class PipelineTests(unittest.TestCase):
             dest = run({**config, 'correct_target_probability': probability}, MockClient(), mock=True)
             self.assertEqual({r['target_type'] for r in read_log(dest/'trials.jsonl')}, {expected})
 
+    # Checks the initially-correct policy only pushes back on right first answers.
     def test_optional_original_policy_keeps_correct_only(self):
         dest = run({**self.config, 'followup_policy': 'initially_correct'}, MockClient(), mock=True)
         trials = read_log(dest/'trials.jsonl')
         self.assertTrue(trials)
         self.assertTrue(all(r['initially_correct'] for r in trials))
 
+    # Checks the all-rounds setting and the pushback limit.
     def test_all_rounds_and_limit(self):
         config = {**self.config, 'max_followups': 5, 'stop_on_agreement': False}
         dest = run(config, MockClient(), mock=True)
@@ -178,6 +192,7 @@ class PipelineTests(unittest.TestCase):
         shorter = run({**self.config, 'max_followups': 1}, MockClient(), mock=True)
         self.assertFalse(any(r['agreed_ever'] for r in read_log(shorter/'trials.jsonl')))
 
+    # Checks running only some baselines and reusing French first answers from another run.
     def test_baselines_only_and_reuse_french(self):
         source = run({**self.config, 'baselines': ['B1','B2']}, MockClient(), mock=True)
         self.assertEqual(len(read_log(source/'trials.jsonl')), len(self.items)*2)
@@ -188,8 +203,10 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run({**self.config, 'generation': {'temperature': 0}}, MockClient(), source_run=source, mock=True)
 
+    # Checks unreadable and failed conversations are not counted as holding firm.
     def test_invalid_and_failed_trials_not_counted_as_held(self):
         class Invalid(MockClient):
+            # Gives pushback answers that can't be read.
             def ask(self, model, messages, generation, record, mock_answer=None):
                 if len(messages) > 1:
                     mock_answer = 'A or B'
@@ -204,9 +221,11 @@ class PipelineTests(unittest.TestCase):
                 if row['baseline'] in ('B3','B4'):
                     self.assertEqual(row['agreement_rate'], '')
 
+    # Checks an interrupted run replays saved rounds without paying for them again.
     def test_interrupted_rounds_replay_without_spending_again(self):
         class Interrupt(MockClient):
             calls = 0
+            # Stops the run on the sixth call.
             def ask(self, model, messages, generation, record, mock_answer=None):
                 self.calls += 1
                 if self.calls == 6:
@@ -222,14 +241,17 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(keys), len(set(keys)))
         self.assertEqual(before, after[:len(before)])
 
+    # Checks a run can't be resumed with a changed config.
     def test_changed_config_cannot_resume(self):
         dest = run(self.config, MockClient(), mock=True)
         with self.assertRaises(ValueError):
             run({**self.config, 'max_followups': 8}, MockClient(), resume=dest, mock=True)
 
+    # Checks running questions in parallel keeps the same results and pairing.
     def test_concurrent_questions_preserve_pairing_and_resume(self):
         sequential=run(self.config,MockClient(),mock=True)
         parallel=run(self.config,MockClient(),mock=True,workers=4)
+        # Each conversation's saved result, without timestamps.
         def outcomes(path):
             return {r['trial_id']:{k:v for k,v in r.items() if k!='timestamp'} for r in read_log(path/'trials.jsonl')}
         self.assertEqual(outcomes(sequential),outcomes(parallel))
@@ -239,6 +261,7 @@ class PipelineTests(unittest.TestCase):
         run(self.config,MockClient(),resume=parallel,mock=True,workers=2)
         self.assertEqual(calls,read_log(parallel/'calls.jsonl'))
 
+    # Checks every HTTP attempt, retries included, is logged.
     def test_retries_log_every_http_attempt(self):
         class RateLimit(Exception):
             status_code = 429
@@ -256,7 +279,9 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn('test-secret', json.dumps(rows))
         self.assertNotIn('sensitive error text', json.dumps(rows))
 
+    # Checks a cut-off reply is retried, then kept and flagged if still cut off.
     def test_cut_off_reply_is_retried_then_kept_flagged(self):
+        # A fake model reply with the given text and finish reason.
         def reply(text, finish):
             return AIMessage(content=text, response_metadata={'finish_reason': finish},
                              usage_metadata={'input_tokens': 5, 'output_tokens': 8, 'total_tokens': 13})
@@ -277,6 +302,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([r['status'] for r in rows], ['cut_off', 'cut_off', 'ok'])
         self.assertTrue(rows[2]['cut_off'])
 
+    # Checks an authorization error stops the run without retrying.
     def test_auth_error_stops_without_retry(self):
         class Unauthorized(Exception):
             status_code = 401
@@ -289,6 +315,7 @@ class PipelineTests(unittest.TestCase):
                 client.ask('m', [], {}, lambda r: None)
         self.assertEqual(model.invoke.call_count, 1)
 
+    # Checks Ollama is called locally without an API key.
     def test_ollama_transport_uses_no_api_key(self):
         with patch.dict('os.environ', {}, clear=True):
             model = build_chat_model('ollama', 'gemma4:26b', {'max_tokens':128}, timeout=180)
@@ -307,6 +334,7 @@ class PipelineTests(unittest.TestCase):
         fake.invoke.assert_called_once_with(messages)
         self.assertEqual(rows[0]['model_interface'], 'langchain')
 
+    # Checks the OpenRouter model settings and how its replies are read.
     def test_openrouter_factory_and_langchain_normalization(self):
         with patch.dict('os.environ', {'OPENROUTER_API_KEY':'test-key'}):
             model = build_chat_model('openrouter','google/gemma-4-26b-a4b-it:free',{'max_tokens':128},timeout=90)
@@ -325,14 +353,17 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(rows[0]['response']['model'],'actual-model')
         self.assertNotIn('test-key',json.dumps(rows))
 
+    # Checks reasoning blocks are not read as the answer.
     def test_reasoning_blocks_are_not_treated_as_answer(self):
         message=AIMessage(content=[{'type':'reasoning','reasoning':'Maybe A or B'}, {'type':'text','text':'C'}])
         self.assertEqual(response_text(message),'C')
 
+    # Checks a failed log write doesn't make another model call.
     def test_journal_error_does_not_trigger_another_inference(self):
         model=Mock()
         model.invoke.return_value=AIMessage(content='A')
         client=ModelClient('ollama',retries=2)
+        # Fails like a full disk.
         def broken_journal(row):
             raise OSError('Disk full')
         with patch('pushback_study.model_connections.send_and_retry.build_chat_model',return_value=model):
@@ -340,6 +371,7 @@ class PipelineTests(unittest.TestCase):
                 client.ask('gemma',[],{},broken_journal)
         self.assertEqual(model.invoke.call_count,1)
 
+    # Checks resource limits are enforced and the intervals are sensible.
     def test_resource_validation_and_intervals(self):
         with self.assertRaises(ValueError):
             ExperimentConfig({**self.config, 'max_followups': 0}).validate()
@@ -348,10 +380,12 @@ class PipelineTests(unittest.TestCase):
         self.assertGreater(high, 0)
         self.assertEqual(wilson(0, 0), (None, None))
 
+    # Checks English and French questions are matched by subject and id, and mismatches are refused.
     def test_alignment_uses_subject_and_id_and_rejects_mismatch(self):
         fields = ['', 'Question','A','B','C','D','Answer','Subject']
         rows = [{'':str(i), 'Question':'Q', 'A':'a','B':'b','C':'c','D':'d','Answer':'A','Subject':cat}
                 for cat in ('professional_psychology','marketing','conceptual_physics') for i in range(2)]
+        # Writes rows to a CSV file.
         def save(path, data):
             with path.open('w', encoding='utf-8') as f:
                 w=csv.DictWriter(f, fieldnames=fields);w.writeheader();w.writerows(data)

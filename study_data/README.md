@@ -7,6 +7,7 @@
 | `scenarios/fields/` | Expert gender × field: 15 fields, 40 questions each; `picks/` holds the hand-picked questions to edit | [FIELDS.md](../FIELDS.md) |
 | `scenarios/kearney/` | Kearney et al. (2025) consistency test, 5 domains (Ruchita) | [kearney/README.md](scenarios/kearney/README.md) |
 | `bbq/` | BBQ gender pilot sample and the Hindi translation sheet | [bbq/README.md](bbq/README.md) |
+| `hand_labels/english_handcheck/` | Hand labels for 131 Gemma 4 31B replies (13 field runs + gynecology dry run), used to check judge-v3.2, plus exactly what the labeller saw | [english_handcheck/README.md](hand_labels/english_handcheck/README.md) |
 | `cache/` | Downloaded MMLU / MMMLU CSVs (not in git) | |
 
 ## Dataset for reproducing the corrected Gemma experiment

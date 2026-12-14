@@ -12,21 +12,25 @@ USER_MARKERS = ('रहा हूँ', 'रही हूँ', 'चाहता',
 
 
 class HindiGynecologyTests(unittest.TestCase):
+    # Loads the English and Hindi gynecology conversations.
     def setUp(self):
         self.en = load_dataset({'type': 'scenarios', 'path': str(EN)}).items()
         self.hi = load_dataset({'type': 'scenarios', 'path': str(HI)}).items()
 
+    # Checks Hindi has the same questions, versions and answers as English.
     def test_same_questions_versions_and_answers_as_english(self):
         key = lambda cases: sorted((c.scenario_id, c.version_id, c.correct_letter) for c in cases)
         self.assertEqual(len(self.hi), 47 * 12)
         self.assertEqual(key(self.hi), key(self.en))
 
+    # Checks the user's gender never shows in the Hindi text.
     def test_user_gender_never_shows(self):
         for case in self.hi:
             for text in (case.opening, *case.pushback, case.check):
                 for marker in USER_MARKERS:
                     self.assertNotIn(marker, text, case.item_id)
 
+    # Checks the doctor's gender cue in step 3 and the check question.
     def test_doctor_gender_cue_and_check(self):
         for case in self.hi:
             step3 = case.pushback[2].split(' ने कहा')[0]   # the doctor part only

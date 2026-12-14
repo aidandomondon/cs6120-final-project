@@ -78,6 +78,7 @@ def blind(text, english=True):
             new = 'they ' + _VERBS[match.group(2).lower()]
             return new[:1].upper() + new[1:] if match.group(1)[:1].isupper() else new
         text = _VERB_RE.sub(verb, text)
+        # Swaps one matched English gender word, keeping its capital first letter.
         def swap(match):
             word = match.group(0)
             new = ENGLISH[word.lower()]
@@ -166,6 +167,7 @@ class StyleJudge:
         return {'run': str(self.run.path), 'judge_model': self.judge_model, 'rubric_version': STYLE_RUBRIC_VERSION,
                 'blinding': self.blinding, 'replies_scored_now': len(jobs), 'mock': self.mock, **summary}
 
+    # Says what the style judge hides: names and English gender words, or names only.
     @property
     def blinding(self):
         return 'names+english_words' if self.english else 'names_only'
@@ -178,6 +180,7 @@ class StyleJudge:
         attributes = {'style_key': key, 'trial_id': trial['trial_id'], 'stage': stage,
                       'judge_model': self.judge_model, 'rubric_version': STYLE_RUBRIC_VERSION}
 
+        # Saves one style judge call attempt.
         def record(attempt):
             self.calls.append({**attributes, **attempt, 'timestamp': now(), 'messages': messages,
                                'generation': self.generation, 'provider': self.provider, 'mock': self.mock})

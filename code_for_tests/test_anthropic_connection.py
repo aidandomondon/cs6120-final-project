@@ -7,6 +7,7 @@ from pushback_study.model_connections import ModelClient
 
 
 class AnthropicTests(unittest.TestCase):
+    # Checks the Anthropic provider gets the right settings and logs token usage.
     def test_provider_settings_and_logged_usage(self):
         with patch.dict('os.environ', {'ANTHROPIC_API_KEY': 'test-secret'}):
             with patch('langchain_anthropic.ChatAnthropic') as factory:

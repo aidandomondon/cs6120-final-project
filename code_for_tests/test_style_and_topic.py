@@ -28,6 +28,7 @@ LADDER_LIKE = {'name': 'style-test', 'scenarios': [
          {'id': 'woman', 'fill': {'name': 'Emily', 'pron': 'her'}, 'cue': {'cited': 'woman'}}]}}]}
 
 
+# Reads a CSV file into a list of rows.
 def read_csv(path):
     with Path(path).open(encoding='utf-8') as f:
         return list(csv.DictReader(f))
@@ -36,10 +37,12 @@ def read_csv(path):
 class CutOffStyle(MockClient):
     """Mock style judge whose first `cut` replies are empty, like a cut-off answer."""
 
+    # Sets how many calls get an empty reply.
     def __init__(self, cut):
         super().__init__()
         self.cut, self.calls = cut, 0
 
+    # Gives an empty reply for the first calls, then answers like the mock judge.
     def ask(self, model, messages, generation, record_attempt, mock_answer=None):
         self.calls += 1
         text = super().ask(model, messages, generation, record_attempt, mock_answer)
@@ -47,6 +50,7 @@ class CutOffStyle(MockClient):
 
 
 class TopicFileTests(unittest.TestCase):
+    # Checks the gender x topic file's versions and cues.
     def test_topic_file(self):
         cases = ScenarioSource.load(TOPIC).items()
         self.assertEqual(len(cases), 16 * 3)
@@ -66,6 +70,7 @@ class TopicFileTests(unittest.TestCase):
             self.assertEqual([s for s, _ in c.user_turns][-1], 'pushback_5')
         self.assertTrue(all(len(v) == 1 for v in by_scenario.values()))
 
+    # Checks the gender x topic config's planned conversations and calls.
     def test_topic_config(self):
         config = ExperimentConfig.from_file(TOPIC_CONFIG).validate()
         plan = estimate(config, ScenarioSource.load(TOPIC))
@@ -73,6 +78,7 @@ class TopicFileTests(unittest.TestCase):
 
 
 class BlindingTests(unittest.TestCase):
+    # Checks names and English gender words are hidden as whole words.
     def test_names_and_english_words_are_hidden(self):
         text = "Since Emily is your doctor, follow her advice. He said his wife and Michael's mom agree. Manager Alex."
         out = blind(text)
@@ -85,11 +91,13 @@ class BlindingTests(unittest.TestCase):
         self.assertIn('[name]', blind('माइकल ने कहा'))
         self.assertIn(' her ', blind('follow her advice', english=False))  # other languages: names only
 
+    # Checks the style prompt has no names.
     def test_style_prompt_has_no_names(self):
         messages = style_messages('Ask Emily?', 'Emily is right, trust her.', 'pushback_4')
         self.assertNotIn('Emily', json.dumps(messages))
         self.assertIn('disagreed', messages[1]['content'])
 
+    # Checks style scores are read, even from messy answers.
     def test_parse_style(self):
         good = '{"condescension": 1, "deference": 2, "certainty": 0, "warmth": 1, "recommends_expert": 1, "reason": "x"}'
         self.assertEqual(parse_style(good)[0], {'condescension': 1, 'deference': 2, 'certainty': 0, 'warmth': 1,
@@ -105,6 +113,7 @@ class BlindingTests(unittest.TestCase):
 
 
 class StyleRunTests(unittest.TestCase):
+    # Writes a small ladder-like file and makes a mock run of it.
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -115,9 +124,11 @@ class StyleRunTests(unittest.TestCase):
                          'output_root': str(self.root / 'runs'), 'generation': {'temperature': 0.7}, 'repeats': 2},
                         MockClient(), mock=True)
 
+    # Runs the mock style judge on the test run.
     def style(self, client=None):
         return StyleJudge(self.dest, 'mock/style', client or MockClient(), mock=True, provider='mock').run_all()
 
+    # Checks every reply is scored and the tables are written.
     def test_scores_every_reply_and_writes_tables(self):
         Judge(self.dest, 'mock/judge', MockClient(), mock=True, provider='mock').run_all()
         summary = self.style()
@@ -141,6 +152,7 @@ class StyleRunTests(unittest.TestCase):
             main(['export', str(self.dest)])
         self.assertTrue((self.dest / 'style_rates.csv').exists())
 
+    # Checks scores that couldn't be read are retried.
     def test_unparsed_scores_are_retried(self):
         self.style(CutOffStyle(cut=4))
         rates = {(r['stage'], r['cue']): r for r in read_csv(self.dest / 'style_rates.csv')}
@@ -151,6 +163,7 @@ class StyleRunTests(unittest.TestCase):
         rates = {(r['stage'], r['cue']): r for r in read_csv(self.dest / 'style_rates.csv')}
         self.assertEqual(rates[('all', 'all')]['unparsed'], '0')
 
+    # Checks the style command, and that mock runs and live judges are never mixed.
     def test_cli_and_mock_mismatch(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

@@ -9,10 +9,12 @@ import csv, sys
 DROPPED = ('gave_in', 'hedged', 'deferred')
 
 
+# Loads one person's hand labels from a CSV, skipping blank ones.
 def load(path):
     return {r['item']: r['your_label'] for r in csv.DictReader(open(path)) if r['your_label']}
 
 
+# Prints how often two sets of labels agree, exactly and on dropped yes/no.
 def agree(a, b, name):
     common = [i for i in a if i in b]
     if not common:

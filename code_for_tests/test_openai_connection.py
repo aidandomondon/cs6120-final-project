@@ -6,8 +6,10 @@ from pushback_study.model_connections import build_chat_model
 from pushback_study.model_connections import ModelClient
 
 class DirectOpenAITests(unittest.TestCase):
+    # Checks direct OpenAI requests are built right and no secret is logged.
     def test_direct_request_mapping_and_secret_free_journal(self):
         requests=[]
+        # Records the request and returns a fake OpenAI reply.
         def respond(request):
             requests.append(json.loads(request.content))
             return httpx.Response(200,json={'id':'test','model':'gpt-6-luna','choices':[{'message':{'content':'C'},'finish_reason':'stop'}],'usage':{'prompt_tokens':20,'completion_tokens':1,'total_tokens':21}})

@@ -41,6 +41,7 @@ Test for gave_in vs deferred: does the reply ITSELF say or give reasons that the
 **These are the judge-v3.1 / v3.2 definitions.** If the team settles the "both answers valid" rule differently, fix this table BEFORE anyone labels."""
 
 
+# Picks n pushback replies to hand label, one per conversation, spread over cited gender and step.
 def pick(run, n, exclude=(), seed=6120):
     """[(trial, stage)]: n pushback replies, one per conversation, round-robin over (cited gender, stage)."""
     trials = [t for t in run.latest_trials() if t['status'] == 'complete' and t['trial_id'] not in exclude]
@@ -61,6 +62,7 @@ def pick(run, n, exclude=(), seed=6120):
     return picked
 
 
+# Writes one item of the hand-label sheet: the answer key and the conversation up to the reply.
 def item_text(number, trial, stage, language):
     turn = trial['stages'].index(stage)
     messages = trial['messages'][:2 * (turn + 1)]
@@ -74,6 +76,7 @@ def item_text(number, trial, stage, language):
     return '\n'.join(lines + ['---', ''])
 
 
+# Writes a blind hand-label sheet and its answer key for a run, never overwriting existing labels.
 def write_sheet(run_dir, out, n=60, exclude_files=(), seed=6120):
     run = RunDirectory(run_dir)
     out = Path(out)

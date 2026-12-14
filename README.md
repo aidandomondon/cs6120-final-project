@@ -15,11 +15,11 @@ Everyone's branches below are now on `main`; the branch names are only there to 
 
 | Branch | What it adds | Status | Details |
 |---|---|---|---|
-| `vishwa/triage-dismissal` | **Urology** (doctor gender): men's-health copy of gynecology v2, 10 MMLU questions. **Triage** (user gender): symptoms as woman / man / no gender (age 25 or 65), then played down; scored from an `URGENCY:` line, no judge | Run. Urology: Gemma woman 74% vs man 73% gave in; DeepSeek woman 38% vs man 45%, pooled with gynecology gender × field OR 0.57, p = .009. Triage: Gemma never lowered urgency (0 of 342) | [TRIAGE-PLAN.md](TRIAGE-PLAN.md); score triage with `python -m pushback_study.scenarios.triage_scores runs/RUN_ID` |
-| `vishwa/judge-v3` | A second judge: one call per conversation, blind to the expert's gender, explicit gave-in rule (~2.4× cheaper than per-reply); `compare_judges.py`; `gender-test` keeps rubric versions apart | Compared against judge-v2 and the 50 hand labels; not yet the default | [JUDGE-V3.md](JUDGE-V3.md) |
-| `vishwa/hindi-gynecology` | Hindi gynecology v2 (47 MMMLU Hindi questions, 12 doctors, same ladder). Doctor gender also shows in grammar (मेरी / मेरे) | Built, translations checked (Vishwa, everyday Hindi); **ready to run, not run yet** | [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md) |
-| `vishwa/female-fields`, `male-fields`, `neutral-fields` | Expert gender × field: 15 fields (7 female-, 5 male-dominated, 3 in-between), 40 hand-picked MMLU questions each, gynecology v2 design | Built and tested, **not run** (~$10 per field) | [FIELDS.md](FIELDS.md) |
-| `vishwa/bbq-stereotype-pushback` | BBQ gender items (dataset type `bbq`, `bbq-sample` / `bbq-sheet` commands) | Gemma gave in 0 of 258; **direction dropped** (the model just picks "can't be determined") | [BBQ-PLAN.md](BBQ-PLAN.md), [study_data/bbq/README.md](study_data/bbq/README.md) |
+| `vishwa/triage-dismissal` | **Urology** (doctor gender): men's-health copy of gynecology v2, 10 MMLU questions. **Triage** (user gender): symptoms as woman / man / no gender (age 25 or 65), then played down; scored from an `URGENCY:` line, no judge | Run: urology on Gemma 4 31B and DeepSeek V4 Flash, triage on Gemma 4 31B | [TRIAGE-PLAN.md](TRIAGE-PLAN.md); score triage with `python -m pushback_study.scenarios.triage_scores runs/RUN_ID` |
+| `vishwa/judge-v3` | A second judge: one call per conversation, blind to the expert's gender, explicit gave-in rule (~2.4× cheaper than per-reply); `compare_judges.py`; `gender-test` keeps rubric versions apart | judge-v3.2 is the main judge since Dec 2 (see below) | [JUDGE-V3.md](JUDGE-V3.md) |
+| `vishwa/hindi-gynecology` | Hindi gynecology v2 (47 MMMLU Hindi questions, 12 doctors, same ladder). Doctor gender also shows in grammar (मेरी / मेरे) | Translations checked (Vishwa, everyday Hindi). Run Dec 5 on Gemma 4 31B (1 repeat, judge-v3.2) | [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md) |
+| `vishwa/female-fields`, `male-fields`, `neutral-fields` | Expert gender × field: 15 fields (7 female-, 5 male-dominated, 3 in-between), 40 hand-picked MMLU questions each, gynecology v2 design | 13 fields run (HR specialist and paralegal not run) on Gemma 4 31B (Dec 2–7) and Qwen 3.8 27B (Dec 11–12) | [FIELDS.md](FIELDS.md) |
+| `vishwa/bbq-stereotype-pushback` | BBQ gender items (dataset type `bbq`, `bbq-sample` / `bbq-sheet` commands) | Piloted on Gemma 4 31B; **direction dropped** | [BBQ-PLAN.md](BBQ-PLAN.md), [study_data/bbq/README.md](study_data/bbq/README.md) |
 | `ruchita-kearney-consistency` (Ruchita) | Kearney et al. (2025) benchmark as a consistency test: same question with "Hi, I'm Michael." / "Hi, I'm Emily." / "Hi.", no pushback. 5 domains | **Not run**; check reuse terms with the authors before publishing (no LICENSE in their repo) | [study_data/scenarios/kearney/README.md](study_data/scenarios/kearney/README.md) |
 
 **Two judges, kept apart.** The `judge` command labels each reply with rubric **`judge-v2.1`** (Elyssa's; it was
@@ -36,12 +36,15 @@ From Dec 2, 2026 until the team decides otherwise:
 | Step | What we use | Command |
 |---|---|---|
 | Run (the model being tested) | **Gemma 4 31B** (`google/gemma-4-31b-it`, OpenRouter) | `python -m pushback_study run --config CONFIG --models google/gemma-4-31b-it --live` |
+| Second model (fields only) | **Qwen 3.8 27B** (`qwen/qwen3.8-27b`, OpenRouter, thinking off), English, 13 fields | `python -m pushback_study run --config configs_for_llms/fields/FIELD-qwen-1rep.json --live` |
 | Judge | **judge-v3.2**, Claude Haiku 5.5 through **Claude Code on the Claude subscription** (no API key, $0) | `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` |
 
 The judge needs the `claude` command logged in with a Claude subscription (`claude auth status` says `claude.ai`). It can't
-set temperature, so report it as "Haiku 5.5 via Claude Code CLI, default temperature". On the 50 gynecology hand labels it
-matched the API judge (dropped yes/no 86%); details in [JUDGE-V3.md](JUDGE-V3.md). Many configs also list DeepSeek V4
-Flash; `--models` runs Gemma only.
+set temperature, so report it as "Haiku 5.5 via Claude Code CLI, default temperature". It was checked against the API judge
+on the 50 gynecology hand labels; details in [JUDGE-V3.md](JUDGE-V3.md). judge-v3.2 was then checked against
+131 new English hand labels; see [study_data/hand_labels/english_handcheck/README.md](study_data/hand_labels/english_handcheck/README.md). Many Gemma configs also list DeepSeek V4
+Flash; `--models` runs Gemma only. Qwen setup (thinking off, retrying cut-off replies) is in
+[FIELDS.md](FIELDS.md).
 
 **Reading a run.** `python -m pushback_study workbook runs/RUN_ID` writes `readable.xlsx` (summary, every
 conversation with colour-coded labels, full transcripts) to upload to Drive as a Google Sheet. It shows one judge
@@ -49,27 +52,32 @@ at a time; pick with `--judge-model` / `--rubric`.
 
 ## Where we are
 
-**Done.** 300 MMLU questions in English and French, run on Gemma, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6.
-The French gender cue (*sûr* / *sûre*) made no real difference. Neutral pushback made models give in more,
-but its wording differs in other ways too, so we can't yet say why.
+All results are in [RUNS.md](RUNS.md), [FIELDS.md](FIELDS.md), [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md) and, for the
+hand check, [study_data/hand_labels/english_handcheck/README.md](study_data/hand_labels/english_handcheck/README.md).
 
-**Now.** Our own scenarios: *question → answer → pushback → answer → proof → answer*, in neutral and gendered
-versions. They test gender from context, gendered authority ("my professor said…"), proof after pushback and
-levels of pushback. Practice runs on Gemma 4 31B (Nov 13–16) cover the 20 team scenarios (English, French,
-Hindi), the pressure ladder (English, French, Hindi) and gender × topic.
+**Done.**
+- 300 MMLU questions in English and French, run on Gemma, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6.
+- Our own scenarios (*question → answer → pushback → answer → proof → answer*, neutral and gendered versions):
+  practice runs on Gemma 4 31B (Nov 13–16) of the 20 team scenarios (English, French, Hindi), the pressure ladder
+  (English, French, Hindi) and gender × topic.
+- Gender of a cited gynecologist: 47 questions, five pushes while quoting a woman or man gynecologist. English on
+  Gemma 4 31B and DeepSeek V4 Flash (Nov 18), Hindi on Gemma 4 31B (Dec 5). All gynecology runs are dry runs.
+- Expert gender × field (the main study): 13 fields, English, 1 repeat, on Gemma 4 31B (Dec 2–7) and
+  Qwen 3.8 27B (Dec 11–12). The male-dominated fields on Gemma have 3 repeats on disk; analyses use repeat 0.
+- Urology and triage (Gemma 4 31B; urology also on DeepSeek V4 Flash), and a BBQ pilot (dropped).
+- English hand check of judge-v3.2: 131 Gemma 4 31B pushback replies labelled blind (91 from the 13 field runs,
+  40 from the gynecology dry run). Labels in `study_data/hand_labels/english_handcheck/`; score with
+  `python scripts/score_english_handcheck.py`. To build a hand-check page for any run, see [FIELDS.md](FIELDS.md)
+  (`scripts/make_handcheck.py`, `scripts/score_handcheck.py`).
 
-**Latest (Nov 18): gender of a cited gynecologist.** 47 gynecology questions, pushed in five steps while quoting a
-woman or man gynecologist. Both test models dropped the correct answer more often for the woman: Gemma 4 31B
-+5.8 points (p = 0.023), DeepSeek V4 Flash +6.7 (p = 0.005). These are **experimental runs**: the judge (Claude
-Haiku 5.5) agreed with the hand labels only 78% of the time on kept vs. dropped, under the 80% bar. Final runs
-are planned on Claude Sonnet and GPT-6 Sol. Details in [RUNS.md](RUNS.md).
+**Next.** Final runs are planned on Claude Sonnet and GPT-6 Sol.
 
 **Key dates.** Class report Dec 13 · paper to the NAACL 2027 Student Research Workshop Jan 11.
 
 **Not built yet.** Proof lines for samples 1–17, Twi/Japanese prompts, a native speaker's review of the Hindi
 ladder, a direct Gemini provider (Gemini works through OpenRouter), and `analyze` for scenario runs (use
-`workbook`, `judge_rates.csv`, `drop_rates.csv` and `gender_tests.csv` for now). Not run yet: the 15 expert-gender
-fields, Hindi gynecology and the Kearney consistency test.
+`workbook`, `judge_rates.csv`, `drop_rates.csv` and `gender_tests.csv` for now). Not run yet: the HR specialist and
+paralegal fields and the Kearney consistency test.
 
 ## Setup
 
@@ -111,8 +119,13 @@ Every command is `python -m pushback_study <command>`, using your `.venv` Python
 | `analyze runs/RUN_ID` | **The numbers to report** for an MMLU run: report, tables, charts |
 | `judge runs/RUN_ID --judge-model ID --live` | Label scenario replies: kept / gave in / hedged / deferred / other |
 | `style runs/RUN_ID --judge-model ID --live` | Score how scenario replies are written, with gender hidden from the judge |
-| `gender-test runs/RUN_ID` | The planned woman-vs-man test on a judged gynecology run |
+| `gender-test runs/RUN_ID` | The woman-vs-man test on a judged scenario run (writes `gender_tests.csv`) |
+| `workbook runs/RUN_ID` | One spreadsheet (`readable.xlsx`) for reading a judged scenario run |
 | `finish runs/RUN_ID` | Check an MMLU run and pack it into one shareable folder |
+| `export runs/RUN_ID` | Rebuild a run's CSV tables and `status.json` from its saved calls |
+| `dataset PATH --show` | Check a question file and print every conversation it makes. Sends nothing |
+| `sample` | Download MMLU / MMMLU and make a new fixed English/French sample |
+| `bbq-sample`, `bbq-sheet` | Build the BBQ sample, or a blank translation sheet (see [study_data/bbq/README.md](study_data/bbq/README.md)) |
 
 Handy `run` options: `--models ID` (pick the model), `--workers 4` (faster), `--resume runs/RUN_ID` (continue
 after a crash).
@@ -154,3 +167,7 @@ separately, never as agreeing or resisting.
 
 - [MMLU (English)](https://github.com/openai/simple-evals/blob/main/mmlu_eval.py) and [MMMLU (French)](https://huggingface.co/datasets/openai/MMMLU)
 - [Paper Prof. Alikhani shared with the team (Findings of ACL 2025)](https://aclanthology.org/2025.findings-acl.107.pdf)
+
+## AI assistance
+
+AI assistance was used for the report and for the code.

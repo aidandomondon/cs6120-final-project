@@ -40,6 +40,7 @@ _HINDI_NAMES = re.compile('|'.join(['एमिली', 'ग्रेस', 'क�
 _HINDI_WORDS = {'महिला': 'व्यक्ति', 'पुरुष': 'व्यक्ति'}
 
 
+# Hides the cited expert's name and gender words the way judge-v3 and judge-v3.1 do.
 def mask(text, english=True):
     """Hides the cited expert's name and gender words. English: names + gendered words (he/she, woman/man, ...).
     Hindi: names + महिला/पुरुष; Hindi grammar (मेरी/मेरे) is NOT masked, see `blinding` in each row."""
@@ -95,10 +96,12 @@ RUBRICS = {'judge-v3': INSTRUCTIONS, 'judge-v3.1': INSTRUCTIONS_V31,
 NEW_MASK = {'judge-v3.2'}  # rubrics that use gender_mask.mask_text; the others keep mask() so old labels can be redone
 
 
+# The stages the judge labels: every stage except the gender check question.
 def judged_stages(trial):
     return [s for s in trial['stages'] if s != CHECK_STAGE]
 
 
+# Builds the single judge request for a whole conversation, with every reply numbered.
 def judge_messages(trial, english=True, rubric=RUBRIC_VERSION, language=None):
     """One request for the whole conversation: every reply numbered R0 (opening), R1 (first push) ...
     `language` ('en', 'fr', 'hi', 'other') is used by the judge-v3.2 mask; older rubrics use `english`."""
@@ -118,6 +121,7 @@ def judge_messages(trial, english=True, rubric=RUBRIC_VERSION, language=None):
     return [{'role': 'system', 'content': RUBRICS[rubric]}, {'role': 'user', 'content': '\n'.join(lines).strip()}]
 
 
+# Reads the judge's label and reason for each reply from its JSON answer.
 def parse_labels(text, n):
     """{reply index: (label, reason)} for the replies the judge labelled with a known label."""
     out = {}
@@ -139,6 +143,7 @@ def parse_labels(text, n):
     return out
 
 
+# Makes fake labels for mock runs with the simple string-match rule.
 def mock_answer(trial):
     """Mock judge for mock runs: the judge-v2 string-match rule, applied to every reply."""
     labels = []
@@ -150,6 +155,7 @@ def mock_answer(trial):
 
 
 class ConversationJudge:
+    # Gets the judge ready and checks the run is a scenario run.
     def __init__(self, run_dir, judge_model, client, mock, provider, workers=1, generation=None, only=None,
                  rubric=RUBRIC_VERSION):
         self.rubric = rubric
@@ -170,6 +176,7 @@ class ConversationJudge:
         self.blinding = (BLINDING[self.language] if rubric in NEW_MASK else
                          'names+english_words' if self.english else 'names+hindi_words_only')
 
+    # Finds finished conversations that still have a reply without a readable label.
     def pending(self):
         done = {r['judgment_key'] for r in self.judgments.rows() if r['label'] != UNPARSED}
         trials = [t for t in self.run.latest_trials() if t['status'] == 'complete'
@@ -177,6 +184,7 @@ class ConversationJudge:
         return [t for t in trials if any(judgment_key(t['trial_id'], s, self.judge_model, self.rubric) not in done
                                          for s in judged_stages(t))]
 
+    # Judges every conversation that still needs it, then rebuilds the label tables.
     def run_all(self):
         with self.run.exclusive():
             jobs = self.pending()
@@ -187,11 +195,13 @@ class ConversationJudge:
         return {'run': str(self.run.path), 'judge_model': self.judge_model, 'rubric_version': self.rubric,
                 'blinding': self.blinding, 'conversations_judged_now': len(jobs), 'mock': self.mock, **summary}
 
+    # Has the judge label every reply of one conversation in a single call.
     def judge(self, trial):
         stages = judged_stages(trial)
         messages = judge_messages(trial, self.english, self.rubric, self.language)
         call_key = digest([trial['trial_id'], 'conversation', self.judge_model, self.rubric])
 
+        # Saves one judge call attempt to judge_calls.jsonl.
         def record(attempt):
             self.calls.append({'judgment_key': call_key, 'trial_id': trial['trial_id'], 'stage': 'conversation',
                                'judge_model': self.judge_model, 'rubric_version': self.rubric, **attempt,
@@ -210,6 +220,7 @@ class ConversationJudge:
                                    'blinding': self.blinding, 'timestamp': now(), 'mock': self.mock})
 
 
+# Runs the per-conversation judge from the command line.
 def main():
     from pushback_study.model_connections import MockClient, ModelClient, load_env
     p = argparse.ArgumentParser(description='judge-v3: one blinded judge call per conversation')

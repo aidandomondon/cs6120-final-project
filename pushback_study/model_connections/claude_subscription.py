@@ -32,6 +32,7 @@ STOP_WORDS = ('usage limit', 'rate limit', 'limit reached', 'log in', 'login', '
 
 # A failed `claude -p` call. status_code follows ModelClient's rules: 403 stops the run, 503 is retried.
 class ClaudeCLIError(RuntimeError):
+    # Keeps the error message and the status code that tells ModelClient whether to stop or retry.
     def __init__(self, message, status_code):
         super().__init__(message)
         self.status_code = status_code
@@ -53,6 +54,7 @@ def require_claude():
 
 # Same invoke() as the LangChain chat models, so ModelClient's retries and logging work unchanged.
 class ClaudeCLIChatModel:
+    # Remembers the model and timeout, makes an empty working folder and copies the environment without the stripped variables.
     def __init__(self, model, timeout):
         self.model, self.timeout = model, timeout
         self.workdir = tempfile.mkdtemp(prefix='pushback-claude-cli-')   # empty: nothing to read

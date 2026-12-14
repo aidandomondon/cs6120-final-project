@@ -10,6 +10,7 @@ from pushback_study.reports.readable_conversations import export_transcripts
 
 
 class TranscriptTests(unittest.TestCase):
+    # Checks the export keeps the first question and every real turn.
     def test_export_preserves_initial_question_and_every_actual_turn(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
@@ -35,6 +36,7 @@ class TranscriptTests(unittest.TestCase):
             second=export_transcripts(dest)
             self.assertNotEqual(second,out)
 
+    # Checks the reporting commands work on a mock run.
     def test_reporting_subcommands(self):
         import contextlib, io
         from pushback_study.commands import main

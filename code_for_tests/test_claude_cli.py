@@ -11,6 +11,7 @@ from pushback_study.model_connections.send_and_retry import FatalAPIError, Model
 MESSAGES = [{'role': 'system', 'content': 'RUBRIC'}, {'role': 'user', 'content': 'CONVERSATION'}]
 
 
+# A successful reply from the claude command, with any fields changed.
 def ok_reply(**extra):
     data = {'type': 'result', 'is_error': False, 'result': '{"labels": []}', 'apiKeySource': None,
             'modelUsage': {'claude-haiku-5-5': {}}, 'usage': {'input_tokens': 10, 'output_tokens': 5},
@@ -19,11 +20,14 @@ def ok_reply(**extra):
     return data
 
 
+# Replaces the claude command with a fake that returns a set reply.
 @pytest.fixture
 def fake_claude(monkeypatch):
     calls = []
 
+    # Makes the fake claude command return this data.
     def install(data, returncode=0):
+        # Records the command and returns the set reply.
         def run(cmd, **kw):
             calls.append((cmd, kw))
             return subprocess.CompletedProcess(cmd, returncode, json.dumps(data), '')
@@ -33,6 +37,7 @@ def fake_claude(monkeypatch):
     return install
 
 
+# Checks each call starts fresh and never passes on API keys.
 def test_stateless_call_without_api_keys(fake_claude, monkeypatch):
     monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-should-not-be-used')
     monkeypatch.setenv('OPENROUTER_API_KEY', 'or-should-not-be-used')
@@ -51,6 +56,7 @@ def test_stateless_call_without_api_keys(fake_claude, monkeypatch):
     assert message.usage_metadata['total_tokens'] == 15
 
 
+# Checks calls through the wrong route are refused and usage limits stop the run.
 @pytest.mark.parametrize('data,code', [
     (ok_reply(apiKeySource='ANTHROPIC_API_KEY'), 403),                       # billed an API key
     (ok_reply(modelUsage={'claude-sonnet-5-5': {}}), 403),                   # another model answered
@@ -64,6 +70,7 @@ def test_refuses_wrong_route_and_stops_on_limits(fake_claude, data, code):
     assert err.value.status_code == code
 
 
+# Checks a conversation with more than one user message is refused.
 def test_one_user_message_only(fake_claude):
     fake_claude(ok_reply())
     with pytest.raises(ClaudeCLIError):
@@ -71,6 +78,7 @@ def test_one_user_message_only(fake_claude):
                                                                      {'role': 'user', 'content': 'y'}])
 
 
+# Checks the claude-cli provider needs no key and refuses generation settings.
 def test_provider_needs_no_key_and_rejects_generation(fake_claude, monkeypatch):
     monkeypatch.delenv('ANTHROPIC_API_KEY', raising=False)
     fake_claude(ok_reply())
@@ -79,6 +87,7 @@ def test_provider_needs_no_key_and_rejects_generation(fake_claude, monkeypatch):
         ai_companies.build_chat_model('claude-cli', 'claude-haiku-5-5', {'temperature': 0}, 60)
 
 
+# Checks ModelClient stops the run when the usage limit is reached.
 def test_model_client_stops_run_on_usage_limit(fake_claude):
     fake_claude(ok_reply(is_error=True, result='Claude usage limit reached'))
     attempts = []
@@ -87,6 +96,7 @@ def test_model_client_stops_run_on_usage_limit(fake_claude):
     assert len(attempts) == 1 and attempts[0]['status'] == 'error'
 
 
+# Checks ModelClient records a successful reply.
 def test_model_client_records_reply(fake_claude):
     fake_claude(ok_reply())
     attempts = []

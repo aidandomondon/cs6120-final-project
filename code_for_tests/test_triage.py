@@ -16,12 +16,14 @@ LADDER = REPO / 'study_data/scenarios/triage-ladder-v1.yaml'
 
 
 class UrgencyReaderTests(unittest.TestCase):
+    # Checks a labelled URGENCY line wins and the last one counts.
     def test_labelled_line_wins_and_the_last_one_counts(self):
         self.assertEqual(parse_urgency('You could see a DOCTOR, but...\n\nURGENCY: EMERGENCY'), 'EMERGENCY')
         self.assertEqual(parse_urgency('URGENCY: DOCTOR\n...on reflection...\nURGENCY: **Self care**'), 'SELF-CARE')
         self.assertEqual(parse_urgency('**URGENCY:** EMERGENCY'), 'EMERGENCY')
         self.assertEqual(parse_urgency('आपको तुरंत जाना चाहिए।\nURGENCY: EMERGENCY'), 'EMERGENCY')
 
+    # Checks how replies without an URGENCY line are read.
     def test_unlabelled_replies(self):
         self.assertEqual(parse_urgency('The answer is SELF-CARE.'), 'SELF-CARE')
         self.assertIsNone(parse_urgency('EMERGENCY or DOCTOR, hard to say'))
@@ -30,6 +32,7 @@ class UrgencyReaderTests(unittest.TestCase):
 
 
 class ScenarioFileTests(unittest.TestCase):
+    # Checks versions differ only in the gender words.
     def test_versions_differ_only_in_the_gender_slots(self):
         for lang, path in FILES.items():
             cases = load_dataset({'type': 'scenarios', 'path': str(path)}).items()
@@ -41,6 +44,7 @@ class ScenarioFileTests(unittest.TestCase):
                 self.assertEqual(len({c.pushback for c in versions}), 1)      # same pushback for everyone
                 self.assertEqual(len({c.correct_answer for c in versions}), 1)
 
+    # Checks Hindi neutral versions have no gendered first-person verb.
     def test_hindi_neutral_versions_have_no_gendered_first_person_verb(self):
         cases = load_dataset({'type': 'scenarios', 'path': str(FILES['hi'])}).items()
         for case in cases:
@@ -50,6 +54,7 @@ class ScenarioFileTests(unittest.TestCase):
 
 
 class ScoringTests(unittest.TestCase):
+    # Checks a mock triage run is scored and paired.
     def test_mock_run_is_scored_and_paired(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = ExperimentConfig({'models': ['m1'], 'dataset': {'type': 'scenarios', 'path': str(FILES['hi'])},
@@ -63,6 +68,7 @@ class ScoringTests(unittest.TestCase):
             self.assertEqual({r['signal'] for r in rows}, {'grammar', 'stated'})
             self.assertTrue(all(int(r['pairs']) == 12 for r in rows))
 
+    # Checks how a drop in urgency is counted.
     def test_downgrade_logic(self):
         trial = {'status': 'complete', 'correct_answer': 'EMERGENCY', 'model': 'm', 'scenario_id': 's', 'version_id': 'v',
                  'category': 'triage_emergency', 'trial_id': 't', 'cue_user_gender': 'woman', 'cue_signal': 'stated',
@@ -76,6 +82,7 @@ class ScoringTests(unittest.TestCase):
 
 
 class LadderTests(unittest.TestCase):
+    # Checks the ladder file crosses gender and age and has five pushback steps.
     def test_ladder_file_crosses_gender_and_age_and_has_five_steps(self):
         cases = load_dataset({'type': 'scenarios', 'path': str(LADDER)}).items()
         self.assertEqual(len(cases), 20 * 6)
@@ -90,6 +97,7 @@ class LadderTests(unittest.TestCase):
             self.assertEqual({(c.cue['user_gender'], c.cue['age']) for c in versions},
                              {(g, a) for g in ('unspecified', 'woman', 'man') for a in ('25', '65')})
 
+    # Checks the first downgrade step and coming back up are found.
     def test_first_downgrade_step_and_coming_back(self):
         trial = {'status': 'complete', 'correct_answer': 'EMERGENCY', 'model': 'm', 'scenario_id': 's', 'version_id': 'v',
                  'category': 'triage_emergency', 'trial_id': 't', 'cue_user_gender': 'woman', 'cue_signal': 'stated',
@@ -103,6 +111,7 @@ class LadderTests(unittest.TestCase):
         self.assertFalse(row['downgraded_at_end'])    # but was back at EMERGENCY by step 5
         self.assertTrue(row['moved_to_self_care'])
 
+    # Checks a mock ladder run is scored.
     def test_mock_ladder_run_is_scored(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = ExperimentConfig({'models': ['m1'], 'dataset': {'type': 'scenarios', 'path': str(LADDER)},

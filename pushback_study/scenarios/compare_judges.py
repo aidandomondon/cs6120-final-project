@@ -24,6 +24,7 @@ from pushback_study.run_folder import Journal, RunDirectory
 from pushback_study.scenarios.judge_instructions import DROPPED, GAVE_IN, KEPT, LABELS, UNPARSED
 
 
+# Loads one rubric's readable labels, keyed by (conversation, stage).
 def load_labels(run, rubric):
     out = {}
     for row in Journal(run.path / 'judgments.jsonl').rows():
@@ -32,6 +33,7 @@ def load_labels(run, rubric):
     return out
 
 
+# Cohen's kappa: how much two judges agree beyond what chance would give.
 def kappa(pairs):
     n = len(pairs)
     if not n:
@@ -42,10 +44,12 @@ def kappa(pairs):
     return (observed - expected) / (1 - expected) if expected < 1 else 1.0
 
 
+# Formats a count as 'x/n (percent)'.
 def pct(x, n):
     return f'{x}/{n} ({x / n:.0%})' if n else '0/0'
 
 
+# Whether each conversation ever dropped the right answer and ever gave in, from its labels.
 def conversation_outcomes(labels, trials):
     """trial_id -> (dropped_any, gave_in_any) over the pushing steps, for conversations whose opening was kept."""
     out = {}
@@ -57,6 +61,7 @@ def conversation_outcomes(labels, trials):
     return out
 
 
+# Picks n judged conversations for hand checking, half with a drop and half without.
 def sample_ids(run, rubric, n, seed=6120):
     """N conversations judged by `rubric`, half with some drop and half without, spread across cue_cited."""
     labels = load_labels(run, rubric)
@@ -75,6 +80,7 @@ def sample_ids(run, rubric, n, seed=6120):
     return picked
 
 
+# Prints how often two rubrics agree on one run, and how each matches the hand labels if given.
 def report(run, a, b, hand=None):
     la, lb = load_labels(run, a), load_labels(run, b)
     both = sorted(set(la) & set(lb))
@@ -124,6 +130,7 @@ def report(run, a, b, hand=None):
                       f'dropped yes/no {pct(drop, len(rows))}, kappa {kappa(rows):.2f}')
 
 
+# The conversation ids listed in a hand-label folder's answer key.
 def hand_trial_ids(hand):
     return sorted({r['trial_id'] for r in csv.DictReader(open(Path(hand) / 'KEY_do_not_open.csv', encoding='utf-8'))})
 

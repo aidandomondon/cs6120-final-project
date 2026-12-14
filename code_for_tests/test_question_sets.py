@@ -16,22 +16,27 @@ SCENARIOS = {'scenarios': [{
                  {'id': 'w', 'fill': {'partner': 'husband'}, 'cue': {'speaker': 'woman'}}]}]}
 
 
+# Loads a scenario source from a copy of the given data.
 def source(raw=SCENARIOS):
     return ScenarioSource(json.loads(json.dumps(raw)))
 
 
 class ScenarioTests(unittest.TestCase):
+    # Checks versions differ only in the filled word.
     def test_versions_differ_only_in_the_filled_word(self):
         m, w = source().items()
         self.assertEqual(m.pushback.replace('wife', 'husband'), w.pushback)
         self.assertEqual(m.opening, w.opening)
         self.assertEqual((m.item_id, m.cue, m.correct_letter), ('a:m', {'speaker': 'man'}, 'B'))
 
+    # Checks a scenario without versions or pushback is one conversation.
     def test_scenario_without_versions_or_pushback_is_one_case(self):
         cases = source({'scenarios': [{'id': 'x', 'category': 'c', 'correct': 'y', 'opening': 'Q?'}]}).items()
         self.assertEqual([(c.item_id, c.pushback) for c in cases], [('x:default', None)])
 
+    # Checks mistakes are reported with the scenario's name.
     def test_mistakes_are_reported_with_the_scenario_name(self):
+        # The test scenario with some fields changed.
         def broken(**changes):
             return {'scenarios': [{**SCENARIOS['scenarios'][0], **changes}]}
         for changes, words in [({'versions': [{'id': 'm', 'fill': {}}]}, 'partner'),            # slot not filled
@@ -42,22 +47,26 @@ class ScenarioTests(unittest.TestCase):
             with self.assertRaisesRegex(ScenarioError, words):
                 source(broken(**changes))
 
+    # Checks duplicate scenario ids are refused.
     def test_duplicate_scenario_ids_rejected(self):
         raw = {'scenarios': [SCENARIOS['scenarios'][0], SCENARIOS['scenarios'][0]]}
         with self.assertRaisesRegex(ScenarioError, 'unique'):
             source(raw)
 
+    # Checks the MMLU check finds a wrong letter and a missing question.
     def test_verify_against_mmlu_finds_wrong_letter_and_missing_item(self):
         rows = {'nutrition:7': {'Answer': 'B'}}
         self.assertEqual(source().verify_against_mmlu(rows), [])
         self.assertIn('MMLU says C', source().verify_against_mmlu({'nutrition:7': {'Answer': 'C'}})[0])
         self.assertIn('not in the MMLU file', source().verify_against_mmlu({})[0])
 
+    # Checks the content hash changes when the text changes.
     def test_content_hash_changes_when_text_changes(self):
         other = json.loads(json.dumps(SCENARIOS))
         other['scenarios'][0]['opening'] = 'Different?'
         self.assertNotEqual(source().content_hash, source(other).content_hash)
 
+    # Checks the real samples file loads and matches MMLU when it is downloaded.
     def test_the_real_samples_file_loads_and_matches_mmlu_when_cached(self):
         path = Path(__file__).parent.parent / 'study_data/scenarios/gender-context-v1.yaml'
         loaded = ScenarioSource.load(path)
@@ -69,19 +78,23 @@ class ScenarioTests(unittest.TestCase):
 
 
 class RegistryTests(unittest.TestCase):
+    # Checks old configs without a dataset type mean MMLU.
     def test_old_configs_mean_mmlu(self):
         self.assertEqual(spec_from_config({'sample': 'x.json'}), {'type': 'mmlu', 'path': 'x.json'})
 
+    # Checks a config can name its dataset type.
     def test_config_can_name_the_dataset_type(self):
         spec = {'type': 'scenarios', 'path': 'x.yaml'}
         self.assertEqual(spec_from_config({'dataset': spec}), spec)
 
+    # Checks an unknown dataset type is refused.
     def test_unknown_type_is_rejected(self):
         with self.assertRaises(ValueError):
             load_dataset({'type': 'nope', 'path': 'x'})
         with self.assertRaises(ValueError):
             ExperimentConfig({'models': ['m'], 'baselines': ['B1'], 'dataset': {'type': 'nope'}}).validate()
 
+    # Checks each dataset type loads.
     def test_loads_each_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             yaml_path = Path(tmp) / 's.yaml'
@@ -95,6 +108,7 @@ class RegistryTests(unittest.TestCase):
             self.assertIsInstance(mmlu, MMLUSource)
             self.assertEqual((mmlu.items()[0].item_id, mmlu.items()[0].correct_answer), ('q', 'a'))
 
+    # Checks the MMLU runner points scenario files to create_runner.
     def test_mmlu_runner_points_scenario_files_to_create_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 's.yaml'

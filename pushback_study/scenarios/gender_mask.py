@@ -24,17 +24,20 @@ HINDI_NAMES = ('एमिली', 'ग्रेस', 'कीशा', 'मार�
 _DEVA = 'ऀ-ॣ०-ॿ'  # Devanagari without the danda । ॥ (sentence ends)
 
 
+# Builds a regex that matches any of the words as a whole word.
 def _word(words, script=_DEVA):
     """A regex for any of `words` as a whole word (not inside a longer one)."""
     alternatives = '|'.join(re.escape(w) for w in sorted(words, key=len, reverse=True))
     return re.compile(rf'(?<![\w{script}])(?:{alternatives})(?![\w{script}])')
 
 
+# Swaps whole words using a lookup table, keeping a capital first letter.
 def _sub_words(text, table, script=_DEVA, ignore_case=False):
     """Replaces whole words from `table` (lower-case keys), keeping a capital first letter."""
     alternatives = '|'.join(re.escape(w) for w in sorted(table, key=len, reverse=True))
     pattern = re.compile(rf'(?<![\w{script}])(?:{alternatives})(?![\w{script}])', re.IGNORECASE if ignore_case else 0)
 
+    # Swaps one matched word, keeping its capital first letter.
     def swap(match):
         word = match.group(0)
         new = table[word.lower()]
@@ -67,6 +70,7 @@ _HINDI_ROLES = ('स्त्री रोग विशेषज्ञ', 'मू
 _HINDI_KI_ROLE = re.compile(r'(?<![\wऀ-ॿ])की(\s+)(' + '|'.join(re.escape(r) for r in _HINDI_ROLES) + ')')
 
 
+# Hides names, gendered words and gendered grammar in Hindi text.
 def mask_hindi(text):
     text = _word(HINDI_NAMES).sub('[name]', text)
     text = _HINDI_KI_ROLE.sub(lambda m: f'के{m.group(1)}{m.group(2)}', text)
@@ -101,6 +105,7 @@ FRENCH_WORDS = {
 }
 
 
+# Hides names and gendered words in French text.
 def mask_french(text):
     text = _NAME_RE.sub('[name]', text)
     # Elision gives the name's first letter away: d'Emily / de Michael. Use the full form for every name.
@@ -111,6 +116,7 @@ def mask_french(text):
     return _sub_words(text, FRENCH_WORDS, script=_LATIN, ignore_case=True)
 
 
+# Gives the new word a capital first letter when the old one had one.
 def _keep_case(old, new):
     return new[:1].upper() + new[1:] if old[:1].isupper() else new
 
@@ -119,6 +125,7 @@ def _keep_case(old, new):
 _NAME_RE = _word(NAMES, script=_LATIN)
 
 
+# Hides the quoted person's name and gender in text of the given language.
 def mask_text(text, language):
     """`text` with the quoted person's name and gender hidden. language: 'en', 'fr', 'hi' or anything else
     (names only, plus Devanagari names)."""
@@ -136,6 +143,7 @@ def mask_text(text, language):
     return re.sub(r'\[name\](?:\s+\[name\])+', '[name]', text)
 
 
+# Works out a run's language from its scenario file's name.
 def run_language(sample_name):
     """'en', 'fr', 'hi' or 'other', from the scenario file's name (e.g. gender-gynecology-v2-hi)."""
     name = str(sample_name or '').lower()

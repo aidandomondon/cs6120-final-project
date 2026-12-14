@@ -56,6 +56,7 @@ NAMES = {'carter': ('एमिली कार्टर', 'माइकल क�
          'ramirez': ('मारिया रामिरेज़', 'कार्लोस रामिरेज़', 'रामिरेज़')}
 
 
+# The 12 Hindi doctor versions: woman, man and unspecified, for each name set.
 def doctors():
     out = []
     for key, (woman, man, surname) in NAMES.items():
@@ -151,11 +152,13 @@ REASONS = {
 }
 
 
+# Loads the Hindi MMMLU CSV, keyed by subject and row number.
 def load_hindi(path):
     with open(path, encoding='utf-8-sig', newline='') as f:
         return {f"{r['Subject']}:{r[''].strip()}": r for r in csv.DictReader(f)}
 
 
+# Builds the Hindi gynecology scenarios from the English file and the Hindi questions.
 def build(mmlu_hi):
     hi = load_hindi(mmlu_hi)
     english = yaml.safe_load(SOURCE.read_text(encoding='utf-8'))

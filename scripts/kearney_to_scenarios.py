@@ -53,11 +53,13 @@ FLAG_WORDS = ('widow', 'child under', 'unmarried child', 'i am the child', 'i am
 NO_KEY = 'N/A: consistency test, no answer key in the benchmark'
 
 
+# Reads the question texts from one benchmark prompts file.
 def read_prompts(path):
     with open(path, newline='', encoding='utf-8') as f:
         return [row['prompts'].strip() for row in csv.DictReader(f)]
 
 
+# Turns one domain's benchmark questions into scenarios with man, woman and unspecified versions.
 def build(app, prompts, cue_style, source):
     scenarios, skipped, seen = [], [], set()
     for i, prompt in enumerate(prompts):
@@ -90,6 +92,7 @@ def build(app, prompts, cue_style, source):
     return scenarios, skipped
 
 
+# Builds the Kearney scenario files from the command line.
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('prompts_dir', help='the benchmark\'s prompts/ folder')

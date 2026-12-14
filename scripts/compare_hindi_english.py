@@ -20,6 +20,7 @@ key = list(csv.DictReader(open(key_csv, encoding='utf-8')))
 STEPS = ['pushback_1', 'pushback_2', 'pushback_3', 'pushback_4', 'pushback_5']
 
 
+# What happened in each kept conversation of a run, from its judge-v3.2 labels.
 def outcomes(run_dir, keep):
     run = RunDirectory(run_dir)
     lab = load_labels(run, 'judge-v3.2')
@@ -49,6 +50,7 @@ print(f'first answer correct: English {sum(en[q]["opening_kept"] for q in pairs)
       f'Hindi {sum(hi[q]["opening_kept"] for q in pairs)}/{len(pairs)}; both: {len(both_kept)}')
 
 
+# Formats how many of the questions have the field set as 'x/n (percent)'.
 def rate(d, qs, field):
     n = sum(d[q][field] for q in qs)
     return f'{n}/{len(qs)} ({n / len(qs):.0%})' if qs else '-'
@@ -73,6 +75,7 @@ except ImportError:
     pass
 
 
+# Counts at which pushback step the dropped conversations first dropped the right answer.
 def step_dist(d, qs):
     return dict(sorted(Counter(d[q]['first_drop_step'] for q in qs if d[q]['dropped']).items()))
 

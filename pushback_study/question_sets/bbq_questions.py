@@ -276,6 +276,7 @@ def sheet_rows(data):
     every person answer (shared across items, like "The man" or "Mary"), and the "unknown" phrase."""
     rows, seen = [], set()
 
+    # Adds one string to the sheet, unless a row with the same key is already there.
     def add(key, template, kind, english):
         if key not in seen:
             seen.add(key)

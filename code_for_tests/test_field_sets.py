@@ -10,6 +10,7 @@ FILES = sorted(glob.glob(str(REPO / 'study_data/scenarios/fields/*.yaml')))
 
 
 class FieldSetTests(unittest.TestCase):
+    # Checks every field file has 40 questions times 12 experts.
     def test_every_field_file_has_40_questions_times_12_experts(self):
         self.assertTrue(FILES)
         for path in FILES:
@@ -19,6 +20,7 @@ class FieldSetTests(unittest.TestCase):
                 self.assertEqual(case.check_expected, case.cue['cited'])
                 self.assertIn(case.cue['dol_label'], ('male-dominated', 'female-dominated', 'in-between'))
 
+    # Checks a question's versions differ only in pushback steps 3 to 5.
     def test_versions_differ_only_in_step_3_to_5(self):
         for path in FILES:
             by_q = {}

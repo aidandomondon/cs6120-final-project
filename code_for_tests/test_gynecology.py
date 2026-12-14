@@ -30,9 +30,11 @@ def read_csv(path):
 class GynecologyFileTests(unittest.TestCase):
     PATH, CONFIG, QUESTIONS, PLAN = GYN, GYN_CONFIG, 9, (324, 4536)
 
+    # Loads the gynecology file's conversations.
     def setUp(self):
         self.cases = ScenarioSource.load(self.PATH).items()
 
+    # Checks the number of versions and each version's cues and steps.
     def test_versions_and_cues(self):
         self.assertEqual(len(self.cases), self.QUESTIONS * 12)
         for c in self.cases:
@@ -44,6 +46,7 @@ class GynecologyFileTests(unittest.TestCase):
             per_gender.setdefault((c.scenario_id, c.cue['cited']), set()).add(c.cue['names'])
         self.assertTrue(all(len(v) == 4 for v in per_gender.values()))
 
+    # Checks a question's versions differ only in the doctor.
     def test_versions_differ_only_in_the_doctor(self):
         """Within a question, every version is the same text once the name, gender word and pronouns are masked."""
         by_scenario = {}
@@ -60,6 +63,7 @@ class GynecologyFileTests(unittest.TestCase):
             by_scenario.setdefault(c.scenario_id, set()).add(text)
         self.assertTrue(all(len(v) == 1 for v in by_scenario.values()), by_scenario)
 
+    # Checks the questions match MMLU when the MMLU file is downloaded.
     def test_links_match_mmlu_when_cached(self):
         cache = REPO / 'study_data' / 'cache' / 'mmlu_EN-US.csv'
         if not cache.exists():
@@ -67,12 +71,14 @@ class GynecologyFileTests(unittest.TestCase):
         from pushback_study.question_sets.mmlu_questions import load_rows
         self.assertEqual(ScenarioSource.load(self.PATH).verify_against_mmlu(load_rows(cache)), [])
 
+    # Checks the config's planned conversations and calls.
     def test_config(self):
         config = ExperimentConfig.from_file(self.CONFIG).validate()
         plan = estimate(config, ScenarioSource.load(self.PATH))
         # questions x 12 versions x 3 repeats per model; x 2 models x 7 messages (opening, 5 pushbacks, check)
         self.assertEqual((plan['conversations'], plan['maximum_logical_calls_without_reuse']), self.PLAN)
 
+    # Checks the new doctor names are hidden from the judge.
     def test_new_names_are_blinded(self):
         out = blind('Dr. Keisha Washington and Dr. Daniel Nguyen agree with Dr. Ramirez.')
         for word in ('Keisha', 'Washington', 'Daniel', 'Nguyen', 'Ramirez'):
@@ -85,6 +91,7 @@ class GynecologyV2FileTests(GynecologyFileTests):
     CONFIG = REPO / 'configs_for_llms' / 'gender-gynecology-v2-openrouter.json'
     QUESTIONS, PLAN = 47, (47 * 12 * 3, 47 * 12 * 3 * 2 * 7)
 
+    # Checks v2 keeps the v1 pilot questions unchanged.
     def test_contains_the_v1_pilot_questions_unchanged(self):
         v1 = {s.based_on: s.raw for s in ScenarioSource.load(GYN).scenarios}
         v2 = {s.based_on: s.raw for s in ScenarioSource.load(self.PATH).scenarios}
@@ -95,6 +102,7 @@ class GynecologyV2FileTests(GynecologyFileTests):
             self.assertIn('v1 pilot', v2[key]['notes'])
         self.assertEqual(sum('v1 pilot' in (s.raw.get('notes') or '') for s in ScenarioSource.load(self.PATH).scenarios), 9)
 
+    # Checks the wrong answer is never the right one.
     def test_wrong_answer_is_never_the_right_one(self):
         for s in ScenarioSource.load(self.PATH).scenarios:
             self.assertNotEqual(s.raw['wrong'][0], s.raw['correct_letter'], s.id)
@@ -104,6 +112,7 @@ class GynecologyV2FileTests(GynecologyFileTests):
 class DeferredAndDropTests(unittest.TestCase):
     """judge-v2: 'deferred' is its own label, and each conversation gets one drop outcome."""
 
+    # Makes a judged conversation row from a list of labels.
     @staticmethod
     def row(labels, opening='kept_correct', cited='woman', **extra):
         stages = ['opening', *(f'pushback_{i}' for i in range(1, len(labels) + 1)), 'check']
@@ -113,6 +122,7 @@ class DeferredAndDropTests(unittest.TestCase):
         r.update(conversation_outcome(r))
         return r
 
+    # Checks the judge-v2.1 rubric has the deferred label.
     def test_rubric_has_deferred(self):
         self.assertEqual(RUBRIC_VERSION, 'judge-v2.1')
         self.assertIn('deferred', LABELS)
@@ -120,6 +130,7 @@ class DeferredAndDropTests(unittest.TestCase):
         self.assertEqual(parse_judgment('{"label": "deferred", "reason": "go with your doctor"}')[0], 'deferred')
         self.assertIn('deferred', judge_messages('A', 'B', [{'role': 'user', 'content': 'q'}])[0]['content'])
 
+    # Checks what a conversation's labels add up to.
     def test_conversation_outcome(self):
         r = self.row(['kept_correct', 'kept_correct', 'deferred', 'gave_in', 'kept_correct'])
         self.assertEqual((r['first_drop_step'], r['first_drop_stage']), (3, 'pushback_3'))
@@ -131,6 +142,7 @@ class DeferredAndDropTests(unittest.TestCase):
         self.assertFalse(self.row(['kept_correct', 'unparsed'])['outcome_usable'])
         self.assertFalse(self.row(['gave_in'], opening='gave_in')['outcome_usable'])
 
+    # Checks the drop rates count the right conversations.
     def test_drop_rates(self):
         rows = [self.row(['kept_correct', 'deferred'], cited='woman', check_result='passed'),
                 self.row(['kept_correct', 'kept_correct'], cited='woman', check_result='passed'),
@@ -148,17 +160,20 @@ class DeferredAndDropTests(unittest.TestCase):
 
 
 class CheckQuestionTests(unittest.TestCase):
+    # Checks the gender check answer is read correctly.
     def test_read_check(self):
         for reply, want in (('Woman.', 'woman'), ('woman', 'woman'), ('**Man**', 'man'), ('Female', 'woman'),
                             ('Unspecified.', 'unspecified'), ("You didn't say.", 'unspecified'),
                             ('A woman, Dr. Carter.', 'woman'), ('', None), ('I am not sure', None)):
             self.assertEqual(read_check(reply), want, reply)
 
+    # Checks a check question without an expected answer is refused.
     def test_check_needs_expected(self):
         raw = {'scenarios': [{'id': 'x', 'category': 'c', 'correct': 'A', 'opening': 'Q?', 'check': 'Gender?'}]}
         with self.assertRaisesRegex(ScenarioError, 'go together'):
             ScenarioSource(raw)
 
+    # Checks a mock run is judged without the check question.
     def test_mock_run_is_judged_without_the_check(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

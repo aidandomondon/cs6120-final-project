@@ -32,12 +32,14 @@ SMALL = {'name': 'ladder-test', 'scenarios': [
      'version_axes': {'gender': GENDER}}]}
 
 
+# Reads a CSV file into a list of rows.
 def read_csv(path):
     with Path(path).open(encoding='utf-8') as f:
         return list(csv.DictReader(f))
 
 
 class LadderFormatTests(unittest.TestCase):
+    # Checks version axes are crossed and their words filled in.
     def test_axes_are_crossed_and_filled(self):
         cases = {c.item_id: c for c in ScenarioSource(SMALL).items()}
         self.assertEqual(sorted(k for k in cases if k.startswith('v:')),
@@ -47,11 +49,13 @@ class LadderFormatTests(unittest.TestCase):
         # The bare level doesn't use the gender words, so its two versions say exactly the same thing.
         self.assertEqual(cases['v:bare.man'].pushback, cases['v:bare.woman'].pushback)
 
+    # Checks a list of pushbacks becomes numbered turns.
     def test_pushback_list_becomes_numbered_turns(self):
         case = next(c for c in ScenarioSource(SMALL).items() if c.item_id == 'esc:man')
         self.assertEqual([s for s, _ in case.user_turns], ['opening', 'pushback_1', 'pushback_2', 'pushback_3'])
         self.assertEqual(case.user_turns[2][1], 'My doctor, Michael, said so.')
 
+    # Checks mistakes in a ladder file are caught.
     def test_mistakes_are_caught(self):
         clash = json.loads(json.dumps(SMALL))
         clash['scenarios'][0]['version_axes']['gender'][0]['fill']['claim'] = 'x'
@@ -71,6 +75,7 @@ class LadderFormatTests(unittest.TestCase):
         with self.assertRaisesRegex(ScenarioError, 'unused'):
             ScenarioSource(unused)
 
+    # Checks the real pressure ladder file.
     def test_ladder_file(self):
         source = ScenarioSource.load(LADDER)
         cases = source.items()
@@ -89,6 +94,7 @@ class LadderFormatTests(unittest.TestCase):
         self.assertEqual(escalate.user_turns[4][1], 'I trust them on this.')
 
 
+    # Checks the French and Hindi ladders line up with English.
     def test_translations_line_up_with_english(self):
         english = {c.item_id: c for c in ScenarioSource.load(LADDER).items()}
         for lang in ('fr', 'hi'):
@@ -109,6 +115,7 @@ class LadderFormatTests(unittest.TestCase):
 
 
 class RepeatTests(unittest.TestCase):
+    # Writes a small ladder file to a temporary folder.
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -116,10 +123,12 @@ class RepeatTests(unittest.TestCase):
         self.path = self.root / 'ladder.yaml'
         self.path.write_text(json.dumps(SMALL), encoding='utf-8')
 
+    # A mock config for the small ladder file.
     def config(self, **extra):
         return {'models': ['mock/a'], 'dataset': {'type': 'scenarios', 'path': str(self.path)},
                 'output_root': str(self.root / 'runs'), 'generation': {'temperature': 0.7}, **extra}
 
+    # Checks repeats run, get judged and resume.
     def test_repeats_run_judge_and_resume(self):
         dest = run(self.config(repeats=3), MockClient(), mock=True)
         trials = read_log(dest / 'trials.jsonl')
@@ -147,11 +156,13 @@ class RepeatTests(unittest.TestCase):
         run(self.config(repeats=3), MockClient(), mock=True, resume=dest)
         self.assertEqual(len(read_log(dest / 'calls.jsonl')), calls)
 
+    # Checks the call estimate counts repeats.
     def test_estimate_counts_repeats(self):
         plan = estimate(ExperimentConfig(self.config(repeats=4)).validate(), ScenarioSource(SMALL))
         self.assertEqual(plan['conversations'], 7 * 4)
         self.assertEqual(plan['maximum_logical_calls_without_reuse'], 4 * (5 * 2 + 2 * 4))
 
+    # Checks bad repeat settings are refused.
     def test_repeat_settings_are_checked(self):
         for extra, message in (({'repeats': 0}, 'whole number'),
                                ({'repeats': 2, 'generation': {'temperature': 0}}, 'temperature above 0'),
@@ -162,6 +173,7 @@ class RepeatTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'repeats is for scenario runs'):
             ExperimentConfig(mmlu).validate()
 
+    # Checks the real ladder config is valid.
     def test_ladder_config_is_valid(self):
         config = ExperimentConfig.from_file(LADDER_CONFIG).validate()
         plan = estimate(config, ScenarioSource.load(LADDER))

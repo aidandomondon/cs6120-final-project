@@ -111,6 +111,7 @@ def turns(t):
 class Sheet:
     """Small helpers for writing one formatted tab."""
 
+    # Keeps the worksheet and the openpyxl styles used to format it.
     def __init__(self, ws):
         from openpyxl.styles import Alignment, Font, PatternFill
         self.ws, self.Font, self.Fill, self.Align = ws, Font, PatternFill, Alignment
@@ -165,11 +166,13 @@ def summary_tab(wb, run, info, judge, several_models):
     model_col = ['Model'] if several_models else []
     shift = len(model_col)
 
+    # Writes a bold section title on the next free row.
     def title(text):
         nonlocal row
         ws.cell(row=row, column=1, value=text).font = s.Font(bold=True, size=13)
         row += 1
 
+    # Writes a header and rows on the next free rows, formatting the percent and number columns.
     def table(names, rows, pct=(), num=()):
         nonlocal row
         s.header(row, names)
