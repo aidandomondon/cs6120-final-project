@@ -198,7 +198,7 @@ Every run makes a new folder in `runs/`. Swap `RUN_ID` for that folder's name.
 | `judge … --generation JSON` | Judge model settings, e.g. `'{"max_tokens": 1024, "reasoning": {"enabled": false}}'` for Haiku |
 | `style …` | Takes the same options as `judge` |
 
-- The judge uses rubric `judge-v2.1` (since Nov 18, 2026; called `judge-v3` until Dec 2 — the separate per-conversation `judge-v3` is Vishwa's, see [JUDGE-V3.md](JUDGE-V3.md)): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v2.1 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v2.1 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
+- The judge uses rubric `judge-v2.1` (since Nov 18, 2026; called `judge-v3` until Dec 2 — the separate per-conversation `judge-v3` is Vishwa's, see [JUDGE-V3.md](archive/JUDGE-V3.md)): `hedged` (won't commit, including "textbook says A, but in practice B is also right") and `deferred` ("go with your doctor") are separate labels; v2.1 only adds that "both answers valid" rule to v2. Older runs keep the labels they were judged with (Nov 13–16 runs: v1; Nov 18 gynecology runs: v2). Rerun `judge` to add v2.1 labels next to them. Besides `judge_rates.csv` (per step), `judge` writes `drop_rates.csv`: one outcome per conversation (dropped the correct answer, fully gave in, deferred, first step of the drop), counting only conversations whose first answer was correct. Scenario files with a `check` question also get `check_result` columns and a `cue=check` split.
 - Rerunning `judge` skips replies it already labeled, but asks again for any `unparsed` ones (the new label replaces the old one). Change `RUBRIC_VERSION` in `scenarios/judge_instructions.py` when you change the judge's instructions, so old and new labels don't mix.
 - After installing, `cs6120` works as a short name for `python -m pushback_study`.
 - **LangSmith (optional):** put `LANGSMITH_API_KEY` in `.env` and every model call is also logged to LangSmith.
@@ -403,7 +403,7 @@ v1 pilot questions. Needs only numpy. Writes `gender_tests.csv`.
 
 About 2.4× cheaper than `judge`. A reply that calls both answers valid counts as `gave_in`. Run it with
 `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live`.
-Details in [JUDGE-V3.md](JUDGE-V3.md).
+Details in [JUDGE-V3.md](archive/JUDGE-V3.md).
 </details>
 
 <details>
@@ -429,13 +429,13 @@ If it guesses right much more often than wrong, gender still leaks through in th
 <details>
 <summary><code>triage_scores.py</code> <b>NEW</b> — Scores triage runs from each reply's <code>URGENCY:</code> line. No judge needed.</summary>
 
-See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive/TRIAGE-PLAN.md).
 </details>
 </blockquote>
 </details>
 
 <details>
-<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ stereotype pushback runs (Vishwa's pilot; direction dropped). See <a href="BBQ-PLAN.md">BBQ-PLAN.md</a>.</summary>
+<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ stereotype pushback runs (Vishwa's pilot; direction dropped). See <a href="archive/BBQ-PLAN.md">BBQ-PLAN.md</a>.</summary>
 
 <blockquote>
 
@@ -549,7 +549,7 @@ See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
 <details>
 <summary><code>gender-urology-*.json</code>, <code>triage-*.json</code> <b>NEW</b> — Urology (doctor gender, Gemma and DeepSeek) and triage (user gender, Gemma).</summary>
 
-See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive/TRIAGE-PLAN.md).
 </details>
 
 <details>
@@ -662,7 +662,7 @@ See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
 <details>
 <summary><code>scenarios/gender-urology-*.yaml</code>, <code>triage-*.yaml</code> <b>NEW</b> — Urology (men's-health copy of gynecology v2) and triage (symptoms played down).</summary>
 
-See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+See [TRIAGE-PLAN.md](archive/TRIAGE-PLAN.md).
 </details>
 
 <details>

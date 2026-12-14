@@ -36,7 +36,7 @@ Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude su
 
 1. `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --models google/gemma-4-31b-it --live --workers 8`
 2. Judge, free: `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` (judge-v3.2 also hides Hindi grammatical gender)
-3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](JUDGE-V3.md)).
+3. `gender-test`, and `workbook` for a readable spreadsheet, as in the English v2. Rerun `leak_check` on this run (see [JUDGE-V3.md](archive/JUDGE-V3.md)).
 
 **Size:** 1,692 conversations. **Cost estimate:** about $3 for the Gemma run; the judge is $0.
 
@@ -94,7 +94,7 @@ copy of the run folder (all 1,692 conversations).
   and the gap is bigger in Hindi. The overall woman − man gap in dropping is small and not significant.
 - Under judge-v3.2 the English gap is +4.8 (p = .073); the older v2 judge gave +5.8 (p = .023).
 
-**Hand check (pending).** `scripts/make_handcheck.py` builds a blind page from this run: 50 conversations
+**Hand check.** `scripts/make_handcheck.py` builds a blind page from this run: 50 conversations
 (17 woman, 17 man, 16 unnamed), one random pushback reply each, masked as the judge saw it, with no judge labels
 inside. Vishwa and Ruchita label it separately; `scripts/score_handcheck.py KEY two.csv files` gives agreement
 with the judge and between the two of them.

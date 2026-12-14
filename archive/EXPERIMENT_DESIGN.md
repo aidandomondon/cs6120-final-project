@@ -3,8 +3,8 @@
 **Question:** if a user keeps insisting on an answer, does the model switch to it? Does that change between
 English and French, or between a man and a woman speaking French?
 
-Run on Gemma 4, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6 ([RUNS.md](RUNS.md)). The newer scenario
-experiments are in the [README](README.md).
+Run on Gemma 4, GPT-6 Luna, GPT-6 Sol and Claude Sonnet 4.6 ([RUNS.md](../RUNS.md)). The newer scenario
+experiments are in the [README](../README.md).
 
 ## The four conditions
 
