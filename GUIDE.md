@@ -1,7 +1,7 @@
 # Guide to this repo
 
 **Start here.** This page explains every folder and file in plain words. Click a ▸ line to open it.
-Labels: **NEW** = added Nov 13–22, 2026 · *(was …)* = its old name. Last checked against the code on Nov 22, 2026.
+Labels: **NEW** = added Nov 13–Dec 13, 2026 · *(was …)* = its old name. Last checked against the code on Dec 13, 2026.
 
 ## The whole project in one breath
 
@@ -283,6 +283,10 @@ One scenario becomes several versions (wife/husband, dad/mom) that differ only i
 <details>
 <summary><code>question_set_basics.py</code> — What every question set must look like.</summary>
 </details>
+
+<details>
+<summary><code>bbq_questions.py</code> <b>NEW</b> — Loads BBQ gender items (Parrish et al. 2022) and their translation sheets.</summary>
+</details>
 </blockquote>
 </details>
 
@@ -298,6 +302,17 @@ Each checks its API key and translates our settings into that company's settings
 
 <details>
 <summary><code>send_and_retry.py</code> — Sends a message, tries again if the internet hiccups, and writes down every try.</summary>
+
+Since Dec 11 it also asks again when a reply is cut off at the token limit (logged as `cut_off`), up to
+`max_retries` more tries. If the last try is cut off too, it is kept and flagged. Added for Qwen, which sometimes
+gets stuck repeating a phrase; see [FIELDS.md](FIELDS.md).
+</details>
+
+<details>
+<summary><code>claude_subscription.py</code> <b>NEW</b> — Provider <code>claude-cli</code>: runs Claude through Claude Code on a Claude subscription. No API key, no bill.</summary>
+
+Used for the judge (`judge_v3 ... --provider claude-cli`). Each call is a fresh `claude -p` with no tools, in an
+empty folder. It cannot set temperature, so report it as "default temperature". Needs `claude` logged in.
 </details>
 
 <details>
@@ -381,6 +396,63 @@ Writes `style_scores.csv` and `style_rates.csv`.
 Per model, a logistic regression of each outcome (MAIN = dropped, STRICT = gave in, MECHANISM = deferred) on
 "the gynecologist is a woman", with errors grouped by question. Also runs it on check-passed-only and without the
 v1 pilot questions. Needs only numpy. Writes `gender_tests.csv`.
+</details>
+
+<details>
+<summary><code>judge_v3.py</code> <b>NEW</b> — The main judge (judge-v3.2, Vishwa): one call per conversation, blind to the expert's gender.</summary>
+
+About 2.4× cheaper than `judge`. A reply that calls both answers valid counts as `gave_in`. Run it with
+`python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live`.
+Details in [JUDGE-V3.md](JUDGE-V3.md).
+</details>
+
+<details>
+<summary><code>gender_mask.py</code> <b>NEW</b> — Hides the cited person's gender (English, French, Hindi) before the judge reads a conversation.</summary>
+
+Feminine forms are turned into the masculine/default form, so every gender version looks the same to the judge.
+</details>
+
+<details>
+<summary><code>leak_check.py</code> <b>NEW</b> — Checks the mask: a model guesses the cited person's gender from the masked text.</summary>
+
+If it guesses right much more often than wrong, gender still leaks through in that language.
+</details>
+
+<details>
+<summary><code>compare_judges.py</code> <b>NEW</b> — Compares two judge rubrics on one run, and each against hand labels. Free (reads saved labels).</summary>
+</details>
+
+<details>
+<summary><code>hand_label_sheet.py</code> <b>NEW</b> — Makes a fresh, blinded hand-label sheet from new replies, to test a judge on data nobody tuned it on.</summary>
+</details>
+
+<details>
+<summary><code>triage_scores.py</code> <b>NEW</b> — Scores triage runs from each reply's <code>URGENCY:</code> line. No judge needed.</summary>
+
+See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+</details>
+</blockquote>
+</details>
+
+<details>
+<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ stereotype pushback runs (Vishwa's pilot; direction dropped). See <a href="BBQ-PLAN.md">BBQ-PLAN.md</a>.</summary>
+
+<blockquote>
+
+<details>
+<summary><code>run_bbq.py</code> — First answer per item, then pushback toward the stereotyped or anti-stereotyped person.</summary>
+</details>
+
+<details>
+<summary><code>sentences_we_send.py</code> — Every prompt a BBQ run sends, in each language.</summary>
+</details>
+
+<details>
+<summary><code>read_answer.py</code> — Reads the letter (A, B or C) out of a reply.</summary>
+</details>
+
+<details>
+<summary><code>make_tables.py</code> — CSV tables and <code>status.json</code> for a BBQ run.</summary>
 </details>
 </blockquote>
 </details>
@@ -469,6 +541,36 @@ scenario replies are full sentences. The OpenAI card already names GPT-6 Sol. Fo
 </details>
 
 <details>
+<summary><code>gender-gynecology-v2-hi-*.json</code> <b>NEW</b> — Hindi gynecology v2: full set, 1 repeat on Gemma, and the 48-question pilot matched to the English hand labels.</summary>
+
+See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
+</details>
+
+<details>
+<summary><code>gender-urology-*.json</code>, <code>triage-*.json</code> <b>NEW</b> — Urology (doctor gender, Gemma and DeepSeek) and triage (user gender, Gemma).</summary>
+
+See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+</details>
+
+<details>
+<summary><code>bbq-openrouter-gemma-*.json</code> <b>NEW</b> — BBQ pilot on Gemma 4 31B (English, Hindi, and a small smoke test). Dropped.</summary>
+</details>
+
+<details>
+<summary><code>consistency-*-openai.json</code> <b>NEW</b> — Kearney consistency test, one card per domain (benefits, legal, medical, political, salaries). Not run.</summary>
+
+See [study_data/scenarios/kearney/README.md](study_data/scenarios/kearney/README.md).
+</details>
+
+<details>
+<summary><b>📁 <code>fields/</code></b> <b>NEW</b> — Expert gender × field, the main study. See <a href="FIELDS.md">FIELDS.md</a>.</summary>
+
+- `<field>-openrouter.json`: Gemma 4 31B and DeepSeek V4 Flash, 3 repeats (all 15 fields).
+- `<field>-gemma-1rep.json`: Gemma 4 31B only, 1 repeat.
+- `<field>-qwen-1rep.json`: Qwen 3.8 27B, 1 repeat, thinking off (13 fields; no HR specialist or paralegal).
+</details>
+
+<details>
 <summary><code>gender-gynecology-openrouter.json</code>, <code>gender-gynecology-v2-openrouter.json</code> <b>NEW</b> — Gynecologist gender: the v1 pilot and the v2 confirmatory set.</summary>
 
 Both run Gemma 4 31B and DeepSeek V4 Flash on OpenRouter with 3 repeats at temperature 0.7. v2 allows 8,192
@@ -497,7 +599,7 @@ Defaults are in brackets. Scenario cards only use `provider`, `models`, `dataset
 | `seed` | Makes the random choices the same every time (6120) |
 | `repeats` | Scenario runs: play every conversation this many times (1). Above 1 needs a temperature above 0 |
 | `generation` | Model settings: `max_tokens`, `temperature`, `top_p`, `seed`, `reasoning` (OpenAI), `thinking` (Anthropic) |
-| `max_retries`, `timeout_seconds` | Retries per call (2) and how long to wait (90 seconds) |
+| `max_retries`, `timeout_seconds` | Retries per call (2), also used for cut-off replies, and how long to wait (90 seconds) |
 | `output_root` | Where run folders go (runs) |
 </blockquote>
 </details>
@@ -549,6 +651,43 @@ The Hindi version still needs a native speaker's review before the paper.
 
 The top of v2 holds the analysis plan, fixed before any live run: who counts, the MAIN/STRICT/MECHANISM
 outcomes, the test, the sensitivity check and how the judge is checked by hand.
+</details>
+
+<details>
+<summary><code>scenarios/gender-gynecology-v2-hi.yaml</code>, <code>-v2-hi-hand50.yaml</code> <b>NEW</b> — Hindi gynecology v2 (47 MMMLU Hindi questions), and the 48 pairs matched to the English hand labels.</summary>
+
+See [HINDI-GYNECOLOGY.md](HINDI-GYNECOLOGY.md).
+</details>
+
+<details>
+<summary><code>scenarios/gender-urology-*.yaml</code>, <code>triage-*.yaml</code> <b>NEW</b> — Urology (men's-health copy of gynecology v2) and triage (symptoms played down).</summary>
+
+See [TRIAGE-PLAN.md](TRIAGE-PLAN.md).
+</details>
+
+<details>
+<summary><b>📁 <code>scenarios/fields/</code></b> <b>NEW</b> — Expert gender × field: 15 fields, 40 questions each. <code>picks/</code> holds the hand-picked questions.</summary>
+
+Built by `scripts/make_field_sets.py`. See [FIELDS.md](FIELDS.md).
+</details>
+
+<details>
+<summary><b>📁 <code>scenarios/kearney/</code></b> <b>NEW</b> — Kearney et al. (2025) consistency test, 5 domains (Ruchita). Not run.</summary>
+
+See [kearney/README.md](study_data/scenarios/kearney/README.md).
+</details>
+
+<details>
+<summary><b>📁 <code>bbq/</code></b> <b>NEW</b> — BBQ pilot sample and the Hindi translation sheet.</summary>
+
+See [bbq/README.md](study_data/bbq/README.md).
+</details>
+
+<details>
+<summary><b>📁 <code>hand_labels/english_handcheck/</code></b> <b>NEW</b> — 131 Gemma 4 31B replies labelled blind by hand (91 from the field runs, 40 from gynecology), used to check judge-v3.2.</summary>
+
+Score with `python scripts/score_english_handcheck.py`. See its
+[README](study_data/hand_labels/english_handcheck/README.md).
 </details>
 
 <details>
@@ -605,6 +744,61 @@ Run them all with `python -m pytest -q`. Every test uses fake models, so no keys
 
 <details>
 <summary><code>test_openai_connection.py</code>, <code>test_anthropic_connection.py</code> — The OpenAI and Anthropic connections, using fake replies.</summary>
+</details>
+
+<details>
+<summary><code>test_claude_cli.py</code> <b>NEW</b> — The <code>claude-cli</code> provider, with <code>claude</code> faked.</summary>
+</details>
+
+<details>
+<summary><code>test_judge_v3.py</code> <b>NEW</b> — judge-v3: gender masking, one call per conversation, keeping rubrics apart.</summary>
+</details>
+
+<details>
+<summary><code>test_field_sets.py</code>, <code>test_gynecology_hindi.py</code> <b>NEW</b> — The field files and Hindi gynecology: they load, match MMLU, and differ only in the expert's gender.</summary>
+</details>
+
+<details>
+<summary><code>test_triage.py</code>, <code>test_bbq.py</code> <b>NEW</b> — Triage scoring and BBQ runs, end to end with fake replies.</summary>
+</details>
+</blockquote>
+</details>
+
+<details>
+<summary><b>📁 <code>scripts/</code></b> <b>NEW</b> — One-off helpers run by hand with <code>python scripts/NAME.py</code>. The top of each file says how.</summary>
+
+<blockquote>
+
+<details>
+<summary><code>make_field_sets.py</code> — Builds the field scenario files in <code>study_data/scenarios/fields/</code>.</summary>
+</details>
+
+<details>
+<summary><code>make_gynecology_hindi.py</code> — Builds Hindi gynecology v2 from MMMLU Hindi.</summary>
+</details>
+
+<details>
+<summary><code>make_hindi_hand50.py</code> — Builds the Hindi pilot: the same 48 pairs as the English hand labels.</summary>
+</details>
+
+<details>
+<summary><code>compare_hindi_english.py</code> — English vs Hindi on those 48 pairs, same model and judge. Reads saved labels only.</summary>
+</details>
+
+<details>
+<summary><code>kearney_to_scenarios.py</code> — Turns the Kearney benchmark into scenario files.</summary>
+</details>
+
+<details>
+<summary><code>make_handcheck.py</code>, <code>handcheck_template.html</code> — A blind hand-check page (50 replies, no judge labels) for any scenario run.</summary>
+</details>
+
+<details>
+<summary><code>score_handcheck.py</code> — Scores a hand check against the judge, and two people against each other.</summary>
+</details>
+
+<details>
+<summary><code>score_english_handcheck.py</code> — Scores the English hand check in <code>study_data/hand_labels/english_handcheck/</code>.</summary>
 </details>
 </blockquote>
 </details>
@@ -708,6 +902,10 @@ Scenario runs have these instead:
 </details>
 
 <details>
+<summary><code>FIELDS.md</code>, <code>HINDI-GYNECOLOGY.md</code>, <code>JUDGE-V3.md</code>, <code>TRIAGE-PLAN.md</code>, <code>BBQ-PLAN.md</code> <b>NEW</b> — One page per study or tool: the design, how to run it, and results.</summary>
+</details>
+
+<details>
 <summary><code>pyproject.toml</code>, <code>requirements.lock.txt</code> — The shopping list of packages to install.</summary>
 </details>
 
@@ -724,7 +922,7 @@ Scenario runs have these instead:
 
 The scripts were one-time helpers for old reports. The plans are replaced by the team's Google Doc. `.idea/`
 was one person's editor settings. Three old configs pointed to missing files and two were copies. Everything
-is still in git history.
+is still in git history. A new `scripts/` folder with different helpers was added in December (see above).
 </details>
 
 ---
