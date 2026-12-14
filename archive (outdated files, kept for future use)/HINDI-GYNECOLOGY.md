@@ -32,7 +32,7 @@ so the two compare directly. **Status:** built, mock-tested, translations checke
 3. Free check: `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --mock`
 
 ## Run (costs money, needs the team's OK)
-Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude subscription** judges (see [README](README.md#current-setup)).
+Current setup (Dec 2, 2026): **Gemma 4 31B** runs, **judge-v3.2 on the Claude subscription** judges (see [README](../README.md#current-setup)).
 
 1. `python -m pushback_study run --config configs_for_llms/gender-gynecology-v2-hi-openrouter.json --models google/gemma-4-31b-it --live --workers 8`
 2. Judge, free: `python -m pushback_study.scenarios.judge_v3 runs/RUN_ID --judge-model claude-haiku-5-5 --provider claude-cli --live --workers 4` (judge-v3.2 also hides Hindi grammatical gender)

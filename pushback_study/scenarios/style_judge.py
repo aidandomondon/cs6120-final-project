@@ -147,7 +147,7 @@ class StyleJudge:
         self.calls = Journal(self.run.path / 'style_calls.jsonl')
         # Mask English gendered words only when the scenario file is English (other languages: names only).
         name = str(self.run.sample().get('name', ''))
-        self.english = not re.search(r'(^|[-_])(fr|hi|tw|twi|ja)([-_]|$)', name)
+        self.english = not re.search(r'(^|[-_])(fr|hi|tw|twi)([-_]|$)', name)
 
     # Finds the replies not yet scored (or whose scores couldn't be read).
     def pending(self):

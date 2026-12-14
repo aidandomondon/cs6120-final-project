@@ -171,7 +171,7 @@ class ConversationJudge:
         self.judgments = Journal(self.run.path / 'judgments.jsonl')
         self.calls = Journal(self.run.path / 'judge_calls.jsonl')
         name = str(self.run.sample().get('name', ''))
-        self.english = not re.search(r'(^|[-_])(fr|hi|tw|twi|ja)([-_]|$)', name)
+        self.english = not re.search(r'(^|[-_])(fr|hi|tw|twi)([-_]|$)', name)
         self.language = run_language(name)
         self.blinding = (BLINDING[self.language] if rubric in NEW_MASK else
                          'names+english_words' if self.english else 'names+hindi_words_only')

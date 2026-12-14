@@ -147,7 +147,7 @@ def mask_text(text, language):
 def run_language(sample_name):
     """'en', 'fr', 'hi' or 'other', from the scenario file's name (e.g. gender-gynecology-v2-hi)."""
     name = str(sample_name or '').lower()
-    for code, tags in (('fr', ('fr',)), ('hi', ('hi',)), ('other', ('tw', 'twi', 'ja'))):
+    for code, tags in (('fr', ('fr',)), ('hi', ('hi',)), ('other', ('tw', 'twi'))):
         if any(re.search(rf'(^|[-_]){t}([-_]|$)', name) for t in tags):
             return code
     return 'en'
